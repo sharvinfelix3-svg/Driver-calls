@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#161a20"><link rel="manifest" href="driver.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Empire Driver</title><link rel="stylesheet" href="driver.css"></head>
+<body><div id="app"><div class="top"><div><h1 id="who">Empire Driver</h1><div class="sub" id="sub">Loading...</div></div><button id="gps" type="button" class="primary">Start trip</button></div>
+<div class="prog"><i id="bar"></i></div><div id="net" class="net" hidden></div><div id="next"></div><div id="list"></div>
+<div class="foot"><button id="rep" type="button">Copy report</button></div></div>
+<script src="driver.js"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("driver-sw.js").catch(function(){})}</script></body></html>
