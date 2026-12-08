@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Live Stop Scanner</title>
+<style>
+/* Live camera scanner: full-screen camera, scan frame, big stop number when a parcel is read. */
+:root{--acc:#FFD400}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 6px) 10px 10px;background:linear-gradient(#000b,#0000);z-index:3}
+.top b{flex:1;text-align:center;font-size:20px;font-weight:600}
+.top button{background:none;border:0;min-height:44px;min-width:64px;padding:0 6px;font-size:17px;cursor:pointer}
+#frame{position:fixed;left:3%;right:3%;top:12%;height:22%;border:1px solid #ffffff90;z-index:2;overflow:hidden}
+#frame i{position:absolute;width:34px;height:34px;border:5px solid var(--acc)}
+#frame i:nth-child(1){left:-2px;top:-2px;border-right:0;border-bottom:0}#frame i:nth-child(2){right:-2px;top:-2px;border-left:0;border-bottom:0}
+#frame i:nth-child(3){left:-2px;bottom:-2px;border-right:0;border-top:0}#frame i:nth-child(4){right:-2px;bottom:-2px;border-left:0;border-top:0}
+#sweep{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);box-shadow:0 0 8px var(--acc);animation:sw 1.8s linear infinite alternate}
+@keyframes sw{from{left:4%}to{left:96%}}
+#tip{position:fixed;top:calc(34% + 10px);left:0;right:0;text-align:center;font-size:15px;text-shadow:0 1px 3px #000;z-index:2;padding:0 12px}
+#res{position:fixed;left:3%;right:3%;top:calc(34% + 44px);border-radius:18px;padding:12px 18px 16px;z-index:4;display:none;box-shadow:0 10px 40px #000a}
+#res.on{display:block;animation:pop .2s ease-out}
+@keyframes pop{from{transform:scale(.95);opacity:.6}to{transform:none;opacity:1}}
+#res .lab{font-weight:800;font-size:26px;letter-spacing:.02em;text-transform:uppercase}
+#res .num{font-weight:900;font-size:min(34vw,200px);line-height:.9;font-variant-numeric:tabular-nums}
+#res .num.word{font-size:min(14vw,80px);line-height:1}
+#res .det{font-size:17px;margin-top:6px}
+#res.nf{background:repeating-linear-gradient(-45deg,#c62828 0 24px,#a51f1f 24px 48px);color:#fff}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:16px 16px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(#0000,#000d 40%);z-index:3}
+#count{font-size:15px;margin-bottom:8px;text-shadow:0 1px 3px #000}
+.manual{display:flex;align-items:center;gap:10px;border-bottom:2px solid #fff}
+.manual input{flex:1;background:none;border:0;font-size:22px;padding:10px 4px;outline:none}
+.manual input::placeholder{color:#ffffffb0}
+.manual button{background:none;border:0;font-size:22px;font-weight:600;min-height:48px;padding:0 10px;cursor:pointer}
+#gate{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#000e}
+#gate[hidden]{display:none}
+.big{background:var(--acc);color:#14161a;border:0;border-radius:14px;min-height:56px;padding:0 26px;font-size:20px;font-weight:700;cursor:pointer}
+#panel{position:fixed;inset:0;z-index:7;background:#f4f5f6;color:#14161a;overflow:auto;padding:calc(env(safe-area-inset-top) + 12px) 16px 40px}
+#panel[hidden]{display:none}
+#panel h2{font-size:24px;margin:4px 0 10px}
+#panel textarea{width:100%;min-height:130px;border:1px solid #cfd4da;border-radius:10px;padding:10px;font-size:16px;background:#fff;color:#14161a}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn{min-height:46px;border-radius:10px;border:1px solid #cfd4da;background:#fff;padding:0 16px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;color:#14161a}
+.btn.dark{background:#14161a;color:#fff;border-color:#14161a}
+.vh{position:absolute;width:1px;height:1px;opacity:0}
+.muted{color:#5b626c;font-size:14px}.err{color:#c62828;font-weight:600}
+#miss{width:100%;border-collapse:collapse;font-size:15px;background:#fff;border-radius:10px;overflow:hidden}
+#miss td{padding:7px 10px;border-bottom:1px solid #e3e6ea;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<div class="top"><button type="button" id="listBtn">List</button><b>Stop scanner</b><button type="button" id="torch" hidden>Light on</button></div>
+<div id="frame"><i></i><i></i><i></i><i></i><div id="sweep"></div></div>
+<div id="tip">Put the barcode or QR code inside the frame. It scans by itself.</div>
+<div id="res" aria-live="assertive"><div class="lab" id="rLab"></div><div class="num" id="rNum"></div><div class="det" id="rDet"></div></div>
+<div class="bottom">
+  <div id="count"></div>
+  <form class="manual" id="manual" autocomplete="off"><input id="typed" placeholder="Type waybill (or last 5 digits)" aria-label="Waybill number" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">OK</button></form>
+</div>
+<div id="gate"><p id="gateMsg" style="font-size:18px;max-width:30em">Tap to start the camera. Allow camera access when the phone asks.</p><button type="button" class="big" id="startBtn">Start camera</button><button type="button" class="btn" id="gateList">Load list</button></div>
+
+<section id="panel" hidden>
+  <div class="row" style="justify-content:space-between;margin-top:0"><h2>Loading list</h2><button type="button" class="btn dark" id="closePanel">Back to scanning</button></div>
+  <p id="listInfo" class="muted">No list loaded yet.</p>
+  <label for="paste"><b>Paste the loading list from WhatsApp</b></label>
+  <textarea id="paste" placeholder="LOADING LIST&#10;&#10;1. ☐ Stop 13&#10;📦 10322899576&#10;👤 Name&#10;📍 Address&#10;⚖️ 2.1 kg"></textarea>
+  <div class="row"><button type="button" class="btn dark" id="readPaste">Use this list</button><span class="muted">or</span><label class="btn">Pick a file<input class="vh" id="fileIn" type="file" accept=".txt,.csv,.xlsx,.xls,text/plain,text/csv"></label></div>
+  <p id="loadMsg" class="muted" aria-live="polite"></p>
+  <div class="row"><button type="button" class="btn" id="voiceBtn">Say stop: off</button><button type="button" class="btn" id="resetBtn">Start counts again</button></div>
+  <p id="resetAsk" class="muted" hidden>Clear the scanned ticks on this phone? <button type="button" class="btn" id="resetYes">Yes, clear</button> <button type="button" class="btn" id="resetNo">Keep</button></p>
+  <h2 style="font-size:20px;margin-top:18px" id="missTitle">Still to scan</h2>
+  <table id="miss"></table>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+// PARSE-START
+const cleanW=s=>String(s??'').replace(/\s+/g,'').toUpperCase();
+function parseText(t){
+  t=String(t||'').replace(/\r/g,'');const hasBox=/📦/.test(t),rows=[],warn=[];let b=null;
+  const close=()=>{if(!b)return;for(const p of b.ps){p.n=p.n||b.n;p.a=p.a||b.a;p.p=p.p||b.p}b=null};
+  const add=(w,k)=>{const p={w:cleanW(w),s:b?b.s:null,n:'',a:'',p:'',k};(b?b.ps:[]).push(p);rows.push(p);return p};
+  for(const raw of t.split('\n')){
+    let L=raw.replace(/^[\s*_~]+|[\s*_~]+$/g,'');if(!L)continue;
+    const sm=L.match(/\bstop\s*(?:no\.?|#)?\s*:?\s*(\d{1,3})\b/i);
+    if(sm&&!/📦/.test(L)){close();b={s:+sm[1],n:'',a:'',p:'',ps:[]};L=L.slice(L.indexOf(sm[0])+sm[0].length).replace(/^[\s:·|-]+/,'');if(!L)continue}
+    const kgm=L.match(/([\d.]+)\s*kg/i),kg=kgm?parseFloat(kgm[1]):null;
+    if(/👤/.test(L)){if(b)b.n=L.replace(/.*👤\s*/,'').trim().slice(0,60);continue}
+    if(/📍/.test(L)){if(b)b.a=L.replace(/.*📍\s*/,'').trim().slice(0,140);continue}
+    if(/📞|☎/.test(L)){if(b)b.p=L.replace(/[^\d+]/g,'');continue}
+    if(/🗺|https?:|wa\.me/i.test(L))continue;
+    if(hasBox){const ms=[...L.matchAll(/📦\s*([A-Za-z0-9-]{5,})/g)];
+      if(ms.length){ms.forEach((m,i)=>add(m[1],i===ms.length-1?kg:null));continue}
+      if(/⚖/.test(L)&&b&&kg!=null){const p=[...b.ps].reverse().find(x=>x.k==null);if(p)p.k=kg}
+      continue}
+    if(/tel|phone|\bhp\b|whatsapp/i.test(L))continue;
+    const ms=L.match(/\b(?=[A-Z0-9-]*\d{6})[A-Z0-9-]{8,24}\b/gi);if(ms)ms.forEach(w=>add(w,kg));
+  }
+  close();return{rows,warn}}
+function parseTable(aoa){
+  let hr=-1,h=[];
+  for(let i=0;i<Math.min(15,aoa.length);i++){const v=(aoa[i]||[]).map(x=>String(x??'').trim().toLowerCase());if(v.some(x=>/waybill|tracking|awb|airway|consignment/.test(x))){hr=i;h=v;break}}
+  if(hr<0)throw new Error('No Waybill column in the first 15 rows of this sheet.');
+  const col=ts=>{for(const t of ts){const i=h.findIndex(x=>t.test(x));if(i>=0)return i}return-1};
+  const cW=col([/^waybill\s*no/,/waybill/,/tracking/,/awb/,/airway/,/consignment/]),cS=col([/^stop$/,/^stop\s*(no|#|number)/,/^stop/,/stop/,/^seq/,/sequence/,/^drop/]),
+    cN=col([/^receiver$/,/receiver name/,/recipient name/,/^receiver/,/consignee/,/^name$/]),cA=col([/recipient address/,/receiver address/,/address/]),
+    cP=col([/recipient.*(telephone|phone)/,/telephone/,/phone/,/mobile/,/contact/]),cK=col([/settlement weight/,/^weight/,/weight/,/kg/]);
+  const g=(r,i)=>i<0?'':String(r[i]??'').replace(/\s+/g,' ').replace(/，/g,', ').trim();
+  const rows=[],warn=[],keys=new Map();
+  for(let i=hr+1;i<aoa.length;i++){const r=aoa[i]||[],w=cleanW(r[cW]);if(!w||/waybill/i.test(w))continue;
+    const a=g(r,cA),n=g(r,cN);let s=null;
+    if(cS>=0){const m=g(r,cS).match(/\d+/);s=m?+m[0]:null}else{const k=(a+'|'+n).toLowerCase().replace(/[^a-z0-9|]/g,'');if(!keys.has(k))keys.set(k,keys.size+1);s=keys.get(k)}
+    let p=g(r,cP).replace(/\D/g,'');if(p&&!/^(0|60)/.test(p))p='0'+p;const k=parseFloat(g(r,cK));
+    rows.push({w,s,n:n.slice(0,60),a:a.slice(0,140),p,k:isNaN(k)?null:k})}
+  if(cS<0)warn.push('This sheet has no Stop column, so stops follow the row order. Rows with the same receiver and address share one stop.');
+  return{rows,warn}}
+function finish(res){
+  const seen=new Set(),out=[];let nos=0,dup=0;
+  for(const r of res.rows){if(r.s==null){nos++;continue}if(seen.has(r.w)){dup++;continue}seen.add(r.w);out.push(r)}
+  if(nos)res.warn.push(`${nos} waybill${nos>1?'s have':' has'} no stop number and ${nos>1?'were':'was'} left out.`);
+  if(dup)res.warn.push(`${dup} waybill${dup>1?'s were':' was'} listed twice; kept once.`);
+  out.forEach((r,i)=>r.i=i);out.sort((a,b)=>b.s-a.s||a.i-b.i);out.forEach((r,i)=>{r.l=i+1;delete r.i});
+  return{rows:out,warn:res.warn}}
+
+// ---------- list ----------
+let L=ls.get('live-list',null),scans=ls.get('live-scans',{}),voice=ls.get('live-voice',false),IDX=new Map(),STOP=new Map();
+function index(){IDX=new Map();STOP=new Map();if(!L)return;for(const r of L.rows){IDX.set(r[0],r);if(!STOP.has(r[1]))STOP.set(r[1],[]);STOP.get(r[1]).push(r)}
+  for(const w in scans)if(!IDX.has(w))delete scans[w];ls.set('live-scans',scans)}
+function count(){if(!L){$('count').textContent='No list loaded. Tap List (top left).';return}
+  const d=L.rows.filter(r=>scans[r[0]]).length;$('count').textContent=`${L.name} · ${d} of ${L.rows.length} scanned`}
+function setList(res,name){L={name:(name||'Loading list').slice(0,40),at:Date.now(),rows:res.rows.map(p=>[p.w,p.s,p.l,p.n,p.k])};ls.set('live-list',L);index();count();renderPanel()}
+function renderPanel(){
+  $('listInfo').textContent=L?`${L.name}: ${L.rows.length} parcels, ${STOP.size} stops. Loaded ${new Date(L.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}.`:'No list loaded yet.';
+  const m=L?L.rows.filter(r=>!scans[r[0]]):[];$('missTitle').textContent=L?`Still to scan (${m.length})`:'Still to scan';
+  $('miss').innerHTML=m.map(r=>`<tr><td style="width:5.5em"><b>Stop ${r[1]}</b></td><td>${esc(r[0])}</td><td>${esc(r[3]||'')}</td></tr>`).join('');
+  $('voiceBtn').textContent='Say stop: '+(voice?'on':'off')}
+// A list can arrive in the link itself (#L=...), sent from the Stop Scanner page.
+function fromHash(){const h=location.hash;if(!h.startsWith('#L='))return;
+  try{const b=h.slice(3).replace(/-/g,'+').replace(/_/g,'/');const j=JSON.parse(decodeURIComponent(escape(atob(b))));
+    L={name:String(j.n||'Loading list').slice(0,40),at:Date.now(),rows:(j.r||[]).filter(r=>r&&r[0]).map(r=>[String(r[0]).toUpperCase(),+r[1],+r[2]||0,String(r[3]||'').slice(0,60),r[4]==null?null:+r[4]])};ls.set('live-list',L)}catch(e){}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+fromHash();index();count();
+
+// ---------- lookup + result ----------
+function lookup(raw){const s=cleanW(raw);if(!s||!L)return{s,r:null};if(IDX.has(s))return{s,r:IDX.get(s)};
+  for(const[w,r]of IDX)if(s.length>w.length&&s.includes(w))return{s,r};
+  if(s.length>=4&&s.length<9){const h=[...IDX.values()].filter(r=>r[0].endsWith(s));if(h.length===1)return{s,r:h[0]};if(h.length>1)return{s,r:null,many:h.length}}
+  return{s,r:null}}
+let ac=null;
+function unlock(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
+function tone(f,d,at){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,ac.currentTime+at);g.gain.exponentialRampToValueAtTime(.25,ac.currentTime+at+.01);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+at+d);o.connect(g).connect(ac.destination);o.start(ac.currentTime+at);o.stop(ac.currentTime+at+d+.02)}
+function beep(k){try{if(k==='nf'){tone(160,.6,0);navigator.vibrate&&navigator.vibrate([200,80,200])}else if(k==='dup'){tone(1400,.08,0);tone(1400,.08,.14);navigator.vibrate&&navigator.vibrate(60)}else{tone(880,.14,0);navigator.vibrate&&navigator.vibrate(90)}}catch(e){}}
+function say(t){if(!voice)return;try{const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+let hideT=null;
+function show(cls,lab,num,det,word){const R=$('res');R.className='';void R.offsetWidth;R.className='on '+cls;
+  if(!cls){R.style.background='var(--acc)';R.style.color='#14161a'}else{R.style.background='';R.style.color=''}
+  $('rLab').textContent=lab;$('rNum').textContent=num;$('rNum').className='num'+(word?' word':'');$('rDet').innerHTML=det;
+  clearTimeout(hideT);hideT=setTimeout(()=>{R.className=''},cls?2600:2200)}
+function handle(raw,via){unlock();const q=lookup(raw);if(!q.s)return false;
+  if(!L){show('nf','No list','Load list',esc('Tap List (top left) and paste the loading list first.'),true);return true}
+  if(!q.r){if(q.many){show('nf',`${q.many} parcels end in ${q.s}`,'Type more','',true);return true}
+    show('nf','Not on the list','Put aside',esc(q.s),true);beep('nf');say('Not on list');return true}
+  const r=q.r,dup=scans[r[0]];if(!dup){scans[r[0]]=Date.now();ls.set('live-scans',scans)}
+  const g=STOP.get(r[1])||[r],left=g.filter(x=>!scans[x[0]]).length;
+  show('','Stop',String(r[1]),`<b>${esc(r[0])}</b>${r[3]?' · '+esc(r[3]):''}${r[4]!=null?' · '+esc(r[4])+' kg':''}<br>${[r[2]?'Load #'+r[2]:'',g.length>1?`${g.length} parcels for this stop, ${left?left+' more to find':'stop complete'}`:''].filter(Boolean).join(' · ')}${dup?'<br><b>Already scanned</b>':''}`);
+  beep(dup?'dup':'ok');say('Stop '+r[1]);count();return true}
+$('manual').addEventListener('submit',e=>{e.preventDefault();const v=$('typed').value;$('typed').value='';if(v.trim())handle(v,'typed');$('typed').blur()});
+
+// ---------- camera ----------
+let stream=null,track=null,det=null,zw=null,busy=false,running=false,torchOn=false,last={t:'',at:0};
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+const FORMATS=['code_128','qr_code','code_39','code_93','codabar','ean_13','ean_8','itf','upc_a','data_matrix','pdf417'];
+async function decoder(){
+  if('BarcodeDetector' in window){try{const sup=await BarcodeDetector.getSupportedFormats();const f=FORMATS.filter(x=>sup.includes(x));if(f.length){const d=new BarcodeDetector({formats:f});return async c=>(await d.detect(c)).map(b=>b.rawValue)}}catch(e){}}
+  await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/iife/reader/index.js';s.onload=ok;s.onerror=()=>no(new Error('reader'));document.head.appendChild(s)});
+  return async c=>(await ZXingWASM.readBarcodes(cx.getImageData(0,0,c.width,c.height),{tryHarder:true,tryRotate:true,maxNumberOfSymbols:4})).filter(r=>r.isValid).map(r=>r.text)}
+async function start(){$('gateMsg').textContent='Starting the camera…';unlock();
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){$('gateMsg').textContent=(e&&e.name==='NotAllowedError')?'Camera access was blocked. Allow the camera for this site in Chrome (tap the icon left of the address), then tap Start camera again.':'Could not open the camera ('+((e&&e.name)||'error')+'). Close other camera apps and try again.';return}
+  track=stream.getVideoTracks()[0];const v=$('cam');v.srcObject=stream;try{await v.play()}catch(e){}
+  try{const c=track.getCapabilities?track.getCapabilities():{};if(c.focusMode&&c.focusMode.includes('continuous'))await track.applyConstraints({advanced:[{focusMode:'continuous'}]});$('torch').hidden=!c.torch}catch(e){}
+  if(!det){try{det=await decoder()}catch(e){$('gateMsg').textContent='Could not load the barcode reader. Check the internet connection and try again.';stop();return}}
+  $('gate').hidden=true;running=true;loop()}
+function stop(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;track=null}$('cam').srcObject=null}
+// Crop the camera picture to the frame on screen (plus a margin), so only what is in the frame is read.
+function grab(){const v=$('cam'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return false;
+  const W=innerWidth,H=innerHeight,s=Math.max(W/vw,H/vh),ox=(vw*s-W)/2,oy=(vh*s-H)/2,f=$('frame').getBoundingClientRect();
+  const m=24,x=Math.max(0,(f.left-m+ox)/s),y=Math.max(0,(f.top-m+oy)/s),w=Math.min(vw-x,(f.width+2*m)/s),h=Math.min(vh-y,(f.height+2*m)/s);
+  const k=Math.min(1,1400/w);cv.width=Math.round(w*k);cv.height=Math.round(h*k);cx.drawImage(v,x,y,w,h,0,0,cv.width,cv.height);return true}
+async function loop(){if(!running)return;
+  if(!busy&&!document.hidden&&$('panel').hidden&&grab()){busy=true;
+    try{const t=await det(cv);if(t.length){const hit=t.find(x=>lookup(x).r)||t[0];const now=Date.now();
+        if(!(hit===last.t&&now-last.at<3000)){last={t:hit,at:now};handle(hit,'camera')}else last.at=now}}catch(e){}
+    busy=false}
+  setTimeout(()=>requestAnimationFrame(loop),90)}
+$('startBtn').addEventListener('click',start);
+$('torch').addEventListener('click',async()=>{if(!track)return;torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false}$('torch').textContent=torchOn?'Light off':'Light on'});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();$('gate').hidden=false;$('gateMsg').textContent='Camera paused. Tap to carry on scanning.'}});
+
+// ---------- list panel ----------
+$('listBtn').addEventListener('click',()=>{renderPanel();$('panel').hidden=false});
+$('gateList').addEventListener('click',()=>{renderPanel();$('panel').hidden=false});
+$('closePanel').addEventListener('click',()=>{$('panel').hidden=true;if(L&&!running)$('gateMsg').textContent='Tap to start the camera. Allow camera access when the phone asks.'});
+$('readPaste').addEventListener('click',()=>{const t=$('paste').value;if(!t.trim()){$('loadMsg').innerHTML='<span class="err">Paste the loading list into the box first.</span>';return}
+  const r=finish(parseText(t));if(!r.rows.length){$('loadMsg').innerHTML='<span class="err">No waybills found in that text.</span>';return}
+  const d=new Date();setList(r,'Loading '+d.getDate()+' '+d.toLocaleDateString('en',{month:'short'}));$('paste').value='';$('loadMsg').textContent=`Loaded ${r.rows.length} parcels.`+(r.warn.length?' '+r.warn.join(' '):'')});
+$('fileIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const name=f.name.replace(/\.[^.]+$/,'');$('loadMsg').textContent='Reading the file…';
+  try{let r;if(/\.(txt|text)$/i.test(f.name)||f.type==='text/plain')r=finish(parseText(await f.text()));
+    else{if(!window.XLSX)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+      const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});let res=null;for(const sn of wb.SheetNames){try{res=parseTable(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false}));if(res.rows.length)break}catch(x){}}
+      if(!res)throw new Error('No Waybill column found in this file.');r=finish(res)}
+    if(!r.rows.length)throw new Error('No waybills found in this file.');setList(r,name);$('loadMsg').textContent=`Loaded ${r.rows.length} parcels from ${name}.`+(r.warn.length?' '+r.warn.join(' '):'')}
+  catch(err){$('loadMsg').innerHTML=`<span class="err">${esc(err.message||'Could not read the file.')}</span>`}});
+$('voiceBtn').addEventListener('click',()=>{voice=!voice;ls.set('live-voice',voice);renderPanel();say('Stop 12')});
+$('resetBtn').addEventListener('click',()=>{$('resetAsk').hidden=false});$('resetNo').addEventListener('click',()=>{$('resetAsk').hidden=true});
+$('resetYes').addEventListener('click',()=>{scans={};ls.set('live-scans',scans);$('resetAsk').hidden=true;count();renderPanel()});
+if(!L){$('gateMsg').textContent='Load the loading list first (List, top left), then start the camera.'}
+}
+</script>
+</body>
+</html>
