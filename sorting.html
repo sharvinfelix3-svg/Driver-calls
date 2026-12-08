@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Live Sorting Scanner</title>
+<style>
+/* Live camera sorting scanner: full-screen camera, scan frame, the parcel's area pops up in its Excel colour. */
+:root{--acc:#FFD400}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 6px) 10px 10px;background:linear-gradient(#000b,#0000);z-index:3}
+.top b{flex:1;text-align:center;font-size:20px;font-weight:600}
+.top button{background:none;border:0;min-height:44px;min-width:64px;padding:0 6px;font-size:17px;cursor:pointer}
+#frame{position:fixed;left:3%;right:3%;top:12%;height:22%;border:1px solid #ffffff90;z-index:2;overflow:hidden}
+#frame i{position:absolute;width:34px;height:34px;border:5px solid var(--acc)}
+#frame i:nth-child(1){left:-2px;top:-2px;border-right:0;border-bottom:0}#frame i:nth-child(2){right:-2px;top:-2px;border-left:0;border-bottom:0}
+#frame i:nth-child(3){left:-2px;bottom:-2px;border-right:0;border-top:0}#frame i:nth-child(4){right:-2px;bottom:-2px;border-left:0;border-top:0}
+#sweep{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);box-shadow:0 0 8px var(--acc);animation:sw 1.8s linear infinite alternate}
+@keyframes sw{from{left:4%}to{left:96%}}
+#tip{position:fixed;top:calc(34% + 10px);left:0;right:0;text-align:center;font-size:15px;text-shadow:0 1px 3px #000;z-index:2;padding:0 12px}
+#res{position:fixed;left:3%;right:3%;top:calc(34% + 44px);border-radius:18px;padding:14px 18px 16px;z-index:4;display:none;box-shadow:0 10px 40px #000a;border:3px solid transparent}
+#res.on{display:block;animation:pop .2s ease-out}
+@keyframes pop{from{transform:scale(.95)}to{transform:none}}
+#res .lab{font-weight:700;font-size:18px;min-height:1.3em}
+#res .num{font-weight:900;font-size:min(15vw,96px);line-height:.95;text-transform:uppercase;overflow-wrap:anywhere;margin:4px 0}
+#res .det{font-size:17px;margin-top:6px}
+#res .pill{display:inline-block;background:#000c;color:#fff;border-radius:999px;padding:1px 12px;font-size:15px;font-weight:600}
+#res.nf{background:repeating-linear-gradient(-45deg,#c62828 0 24px,#a51f1f 24px 48px)!important;color:#fff!important;border-color:#7a1414!important}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:16px 16px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(#0000,#000d 40%);z-index:3}
+#count{font-size:15px;margin-bottom:8px;text-shadow:0 1px 3px #000;display:flex;gap:6px 12px;flex-wrap:wrap}
+#count .d{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;border:1px solid #fff8;vertical-align:-1px}
+.manual{display:flex;align-items:center;gap:10px;border-bottom:2px solid #fff}
+.manual input{flex:1;background:none;border:0;font-size:22px;padding:10px 4px;outline:none}
+.manual input::placeholder{color:#ffffffb0}
+.manual button{background:none;border:0;font-size:22px;font-weight:600;min-height:48px;padding:0 10px;cursor:pointer}
+#gate{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#000e}
+#gate[hidden]{display:none}
+.big{background:var(--acc);color:#14161a;border:0;border-radius:14px;min-height:56px;padding:0 26px;font-size:20px;font-weight:700;cursor:pointer}
+#panel{position:fixed;inset:0;z-index:7;background:#f4f5f6;color:#14161a;overflow:auto;padding:calc(env(safe-area-inset-top) + 12px) 16px 48px}
+#panel[hidden]{display:none}
+#panel h2{font-size:24px;margin:4px 0 10px}#panel h3{font-size:19px;margin:22px 0 8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn{min-height:46px;border-radius:10px;border:1px solid #cfd4da;background:#fff;padding:0 16px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:#14161a;text-decoration:none}
+.btn.dark{background:#14161a;color:#fff;border-color:#14161a}
+.btn.wide{width:100%;min-height:54px;font-size:18px}
+.vh{position:absolute;width:1px;height:1px;opacity:0}
+.muted{color:#5b626c;font-size:14px}.err{color:#c62828;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px;background:#fff;border-radius:10px;overflow:hidden}
+td,th{padding:7px 10px;border-bottom:1px solid #e3e6ea;text-align:left;overflow-wrap:anywhere}
+th{font-size:13px;color:#5b626c;font-weight:600}
+td input{width:100%;min-height:42px;border:1px solid #cfd4da;border-radius:8px;padding:0 8px;font-size:16px}
+.sw{width:28px;height:22px;border-radius:5px;border:1px solid #0005}
+#bins{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bin{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px;border-radius:12px;border:2px solid #0002;min-height:88px;cursor:pointer;text-align:left}
+.bin b{font-size:21px;line-height:1.05}.bar{height:8px;width:100%;border-radius:4px;background:#0002;overflow:hidden}.bar i{display:block;height:100%;background:currentColor}
+textarea.copy{width:100%;min-height:110px;border-radius:10px;border:1px solid #cfd4da;padding:8px;font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<div class="top"><button type="button" id="listBtn">Sheet</button><b>Parcel sorting</b><button type="button" id="torch" hidden>Light on</button></div>
+<div id="frame"><i></i><i></i><i></i><i></i><div id="sweep"></div></div>
+<div id="tip">Put the barcode or QR code inside the frame. It scans by itself.</div>
+<div id="res" aria-live="assertive"><div class="lab" id="rLab"></div><div class="num" id="rNum"></div><div class="det" id="rDet"></div></div>
+<div class="bottom">
+  <div id="count"></div>
+  <form class="manual" id="manual" autocomplete="off"><input id="typed" placeholder="Type waybill (or last 5 digits)" aria-label="Waybill number" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">OK</button></form>
+</div>
+<div id="gate"><p id="gateMsg" style="font-size:18px;max-width:30em">Tap to start the camera. Allow camera access when the phone asks.</p><button type="button" class="big" id="startBtn">Start camera</button><button type="button" class="btn" id="gateList">Sheet</button></div>
+
+<section id="panel" hidden>
+  <div class="row" style="justify-content:space-between;margin-top:0"><h2>Sorted sheet</h2><button type="button" class="btn dark" id="closePanel">Back to scanning</button></div>
+  <p id="info" class="muted">No sheet loaded yet.</p>
+  <label class="btn dark wide">Upload sorted Excel<input class="vh" id="fileIn" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple></label>
+  <p class="muted">Colour the rows by area first: no colour Batu Caves, yellow Selayang, red Gombak, blue Taman Wahyu. You can pick two files (two lorries) at once.</p>
+  <div id="preview"></div>
+  <h3>Send to workers</h3>
+  <button type="button" class="btn wide" id="copyBtn">Copy link for workers (WhatsApp)</button>
+  <p id="copyMsg" class="muted" aria-live="polite"></p>
+  <h3>Bins</h3>
+  <div id="bins"><p class="muted">Upload a sheet to see the areas.</p></div>
+  <div id="left"></div>
+  <div class="row"><button type="button" class="btn" id="voiceBtn">Say area: off</button><button type="button" class="btn" id="resetBtn">Start counts again</button></div>
+  <p id="resetAsk" class="muted" hidden>Clear the sorted ticks on this phone? <button type="button" class="btn" id="resetYes">Yes, clear</button> <button type="button" class="btn" id="resetNo">Keep</button></p>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const cleanW=s=>String(s??'').replace(/\s+/g,'').toUpperCase();
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load a library. Check the internet connection.'));document.head.appendChild(s)})}
+
+// ---------- Excel colour reading (same rules as the Parcel Sorting Scanner) ----------
+const THEME=['FFFFFF','000000','E7E6E6','44546A','4472C4','ED7D31','A5A5A5','FFC000','5B9BD5','70AD47'];
+const INDEXED={5:'FFFF00',10:'FF0000',2:'FF0000',4:'0000FF',7:'00FFFF',3:'00FF00',13:'FFFF00',11:'00FF00',12:'0000FF',15:'00FFFF',52:'FF9900',53:'FF6600',51:'FFCC00',43:'FFFF99'};
+function tintHex(hex,t){if(!t)return hex;const c=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16));return c.map(v=>Math.max(0,Math.min(255,Math.round(t<0?v*(1+t):v+(255-v)*t))).toString(16).padStart(2,'0')).join('').toUpperCase()}
+function fillHex(f){if(!f||f.type!=='pattern'||!f.pattern||f.pattern==='none')return null;const c=f.fgColor||f.bgColor;if(!c)return null;
+  let h=null;if(c.argb)h=c.argb.slice(-6).toUpperCase();else if(c.theme!==undefined)h=tintHex(THEME[c.theme]||'CCCCCC',c.tint||0);else if(c.indexed!==undefined){if([64,9,1].includes(c.indexed))return null;h=INDEXED[c.indexed]||'CCCCCC'}
+  return h==='FFFFFF'?null:h}
+function family(hex){if(!hex)return'none';const[r,g,b]=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,l=(mx+mn)/2,s=d===0?0:d/(1-Math.abs(2*l-1));
+  if(s<.15)return l>.85?'none':'grey';let h=d===0?0:mx===r?60*(((g-b)/d)%6):mx===g?60*((b-r)/d+2):60*((r-g)/d+4);if(h<0)h+=360;
+  if(h<15||h>=340)return'red';if(h<42)return'orange';if(h<70)return(hex==='FFFF00'||(l>.45&&s>.6&&h>=50))?'yellow':'gold';if(h<165)return'green';if(h<250)return'blue';return'purple'}
+const DEF={none:'Batu Caves',yellow:'Selayang',red:'Gombak',blue:'Taman Wahyu',green:'Green',orange:'Orange',gold:'Gold',grey:'Grey',purple:'Purple'};
+const DEFHEX={none:'F4F5F6',yellow:'FFE500',red:'E53935',blue:'00B0F0'};
+const ORDER=['none','yellow','red','blue','green','orange','gold','purple','grey'];
+const txt=v=>{if(v==null)return'';if(typeof v==='object'){if(v.richText)return v.richText.map(x=>x.text).join('');if(v.text!=null)return String(v.text);if(v.result!=null)return String(v.result)}return String(v)};
+const findCol=(h,ts)=>{for(const t of ts){const i=h.findIndex(x=>t.test(x));if(i>=0)return i}return-1};
+function parseSheet(ws){let hr=0,hdr=[];
+  for(let r=1;r<=Math.min(10,ws.rowCount);r++){const v=[];ws.getRow(r).eachCell({includeEmpty:true},(c,i)=>{v[i-1]=txt(c.value).trim().toLowerCase()});if(v.some(x=>/waybill|airway|tracking|awb/.test(x||''))){hr=r;hdr=[...v].map(x=>x||'');break}}
+  if(!hr)throw new Error('No "Waybill No." column in the first 10 rows.');
+  const cW=findCol(hdr,[/^waybill no/,/waybill/,/tracking/,/awb/]),cN=findCol(hdr,[/^receiver$/,/receiver name/,/recipient name/,/receiver/,/consignee/]);
+  const out=[];for(let r=hr+1;r<=ws.rowCount;r++){const row=ws.getRow(r);const w=cleanW(txt(row.getCell(cW+1).value));if(!w)continue;
+    let hex=fillHex(row.getCell(cW+1).fill);if(!hex)for(let c=1;c<=hdr.length;c++){const h=fillHex(row.getCell(c).fill);if(h){hex=h;break}}
+    out.push({w,hex,f:family(hex),n:cN<0?'':txt(row.getCell(cN+1).value).replace(/\s+/g,' ').trim().slice(0,24)})}
+  return out}
+
+// ---------- sheet state: {at, name, areas:[{f,name,hex}], rows:[[w, areaIndex, name]]} ----------
+let S=ls.get('sort-sheet',null),scans=ls.get('sort-scans',{}),voice=ls.get('sort-voice',false),IDX=new Map(),openArea=null,pending=null;
+const lum=h=>{const[r,g,b]=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));return(.299*r+.587*g+.114*b)/255};
+const ink=h=>lum(h)>.6?'#14161a':'#ffffff';
+function index(){IDX=new Map();if(!S)return;for(const r of S.rows)IDX.set(r[0],r);let ch=false;for(const w in scans)if(!IDX.has(w)){delete scans[w];ch=true}if(ch)ls.set('sort-scans',scans)}
+function save(s){S=s;ls.set('sort-sheet',S);index();count();renderPanel()}
+function per(){const p=S?S.areas.map(()=>({t:0,d:0})):[];if(S)for(const r of S.rows){const x=p[r[1]];if(!x)continue;x.t++;if(scans[r[0]])x.d++}return p}
+function count(){const C=$('count');if(!S){C.textContent='No sheet loaded. Tap Sheet (top left).';return}
+  const p=per();C.innerHTML=S.areas.map((a,i)=>p[i].t?`<span><span class="d" style="background:#${esc(a.hex)}"></span>${esc(a.name)} ${p[i].d}/${p[i].t}</span>`:'').join('')}
+// A sheet can arrive in the link itself (#S=...), sent from another phone.
+function fromHash(){const h=location.hash;if(!h.startsWith('#S='))return;
+  try{const j=JSON.parse(decodeURIComponent(escape(atob(h.slice(3).replace(/-/g,'+').replace(/_/g,'/')))));const areas=[],rows=[];
+    (j.a||[]).forEach((a,i)=>{areas.push({f:String(a[0]||'x'+i),name:String(a[1]||'Area').slice(0,30),hex:/^[0-9A-F]{6}$/i.test(a[2])?a[2]:'CCCCCC'});(a[3]||[]).forEach(w=>rows.push([cleanW(w),i,'']))});
+    S={at:Date.now(),name:String(j.n||'Sorted sheet').slice(0,60),areas,rows};ls.set('sort-sheet',S)}catch(e){}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+fromHash();index();count();
+
+// ---------- lookup + result ----------
+function lookup(raw){const s=cleanW(raw);if(!s||!S)return{s,r:null};if(IDX.has(s))return{s,r:IDX.get(s)};
+  for(const[w,r]of IDX)if(s.length>w.length&&s.includes(w))return{s,r};
+  if(s.length>=4&&s.length<9){const h=[...IDX.values()].filter(r=>r[0].endsWith(s));if(h.length===1)return{s,r:h[0]};if(h.length>1)return{s,r:null,many:h.length}}
+  return{s,r:null}}
+let ac=null;
+function unlock(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
+function tone(f,d,at){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,ac.currentTime+at);g.gain.exponentialRampToValueAtTime(.25,ac.currentTime+at+.01);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+at+d);o.connect(g).connect(ac.destination);o.start(ac.currentTime+at);o.stop(ac.currentTime+at+d+.02)}
+function beep(k,n){try{if(k==='nf'){tone(160,.6,0);navigator.vibrate&&navigator.vibrate([200,80,200])}else if(k==='dup'){tone(1400,.08,0);tone(1400,.08,.14);navigator.vibrate&&navigator.vibrate(60)}else{for(let i=0;i<n;i++)tone(880,.12,i*.2);navigator.vibrate&&navigator.vibrate(90)}}catch(e){}}
+function say(t){if(!voice)return;try{const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+let hideT=null;
+function show(nf,bg,lab,big,det){const R=$('res');R.className='';void R.offsetWidth;R.className='on'+(nf?' nf':'');
+  R.style.background=nf?'':'#'+bg;R.style.color=nf?'':ink(bg);R.style.borderColor=nf?'':(lum(bg)>.85?'#14161a':'#'+bg);
+  $('rLab').innerHTML=lab;$('rNum').textContent=big;$('rDet').innerHTML=det;clearTimeout(hideT);hideT=setTimeout(()=>{R.className=''},nf?2600:2200)}
+function handle(raw){unlock();const q=lookup(raw);if(!q.s)return;
+  if(!S){show(true,'','','Upload sheet',esc('Tap Sheet (top left) and upload the sorted Excel first.'));return}
+  if(!q.r){if(q.many){show(true,'',esc(`${q.many} parcels end in ${q.s}`),'Type more','');return}
+    show(true,'','Not in the sheet','Put aside',esc(q.s));beep('nf');say('Not in list');return}
+  const r=q.r,a=S.areas[r[1]]||{name:'?',hex:'CCCCCC'},dup=scans[r[0]];if(!dup){scans[r[0]]=Date.now();ls.set('sort-scans',scans)}
+  const p=per()[r[1]]||{d:0,t:0};
+  show(false,a.hex,dup?'<span class="pill">Already scanned</span>':'',a.name,`<b>${esc(r[0])}</b>${r[2]?' · '+esc(r[2]):''}<br>${p.d} of ${p.t} sorted for ${esc(a.name)}`);
+  beep(dup?'dup':'ok',Math.min(4,r[1]+1));say(a.name);count()}
+$('manual').addEventListener('submit',e=>{e.preventDefault();const v=$('typed').value;$('typed').value='';if(v.trim())handle(v);$('typed').blur()});
+
+// ---------- camera ----------
+let stream=null,track=null,det=null,busy=false,running=false,torchOn=false,last={t:'',at:0};
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+const FORMATS=['code_128','qr_code','code_39','code_93','codabar','ean_13','ean_8','itf','upc_a','data_matrix','pdf417'];
+async function decoder(){
+  if('BarcodeDetector' in window){try{const sup=await BarcodeDetector.getSupportedFormats();const f=FORMATS.filter(x=>sup.includes(x));if(f.length){const d=new BarcodeDetector({formats:f});return async c=>(await d.detect(c)).map(b=>b.rawValue)}}catch(e){}}
+  await loadScript('https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/iife/reader/index.js');
+  return async c=>(await ZXingWASM.readBarcodes(cx.getImageData(0,0,c.width,c.height),{tryHarder:true,tryRotate:true,maxNumberOfSymbols:4})).filter(r=>r.isValid).map(r=>r.text)}
+async function start(){$('gateMsg').textContent='Starting the camera…';unlock();
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){$('gateMsg').textContent=(e&&e.name==='NotAllowedError')?'Camera access was blocked. Allow the camera for this site in Chrome (tap the icon left of the address), then tap Start camera again.':'Could not open the camera ('+((e&&e.name)||'error')+'). Close other camera apps and try again.';return}
+  track=stream.getVideoTracks()[0];const v=$('cam');v.srcObject=stream;try{await v.play()}catch(e){}
+  try{const c=track.getCapabilities?track.getCapabilities():{};if(c.focusMode&&c.focusMode.includes('continuous'))await track.applyConstraints({advanced:[{focusMode:'continuous'}]});$('torch').hidden=!c.torch}catch(e){}
+  if(!det){try{det=await decoder()}catch(e){$('gateMsg').textContent='Could not load the barcode reader. Check the internet connection and try again.';stop();return}}
+  $('gate').hidden=true;running=true;loop()}
+function stop(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;track=null}$('cam').srcObject=null}
+function grab(){const v=$('cam'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return false;
+  const W=innerWidth,H=innerHeight,s=Math.max(W/vw,H/vh),ox=(vw*s-W)/2,oy=(vh*s-H)/2,f=$('frame').getBoundingClientRect();
+  const m=24,x=Math.max(0,(f.left-m+ox)/s),y=Math.max(0,(f.top-m+oy)/s),w=Math.min(vw-x,(f.width+2*m)/s),h=Math.min(vh-y,(f.height+2*m)/s);
+  const k=Math.min(1,1400/w);cv.width=Math.round(w*k);cv.height=Math.round(h*k);cx.drawImage(v,x,y,w,h,0,0,cv.width,cv.height);return true}
+async function loop(){if(!running)return;
+  if(!busy&&!document.hidden&&$('panel').hidden&&grab()){busy=true;
+    try{const t=await det(cv);if(t.length){const hit=t.find(x=>lookup(x).r)||t[0];const now=Date.now();
+        if(!(hit===last.t&&now-last.at<3000)){last={t:hit,at:now};handle(hit)}else last.at=now}}catch(e){}
+    busy=false}
+  setTimeout(()=>requestAnimationFrame(loop),90)}
+$('startBtn').addEventListener('click',start);
+$('torch').addEventListener('click',async()=>{if(!track)return;torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false}$('torch').textContent=torchOn?'Light off':'Light on'});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){stop();$('gate').hidden=false;$('gateMsg').textContent='Camera paused. Tap to carry on scanning.'}});
+
+// ---------- sheet panel ----------
+function openPanel(){renderPanel();$('panel').hidden=false}
+$('listBtn').addEventListener('click',openPanel);$('gateList').addEventListener('click',openPanel);
+$('closePanel').addEventListener('click',()=>{$('panel').hidden=true;if(S&&!running)$('gateMsg').textContent='Tap to start the camera. Allow camera access when the phone asks.'});
+$('fileIn').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;const P=$('preview');P.innerHTML='<p class="muted">Reading the sheet…</p>';
+  try{if(!window.ExcelJS)await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
+    const rows=[],names=[];for(const f of files){const wb=new ExcelJS.Workbook();await wb.xlsx.load(await f.arrayBuffer());const ws=wb.worksheets.find(w=>w.rowCount>1)||wb.worksheets[0];const r=parseSheet(ws);rows.push(...r);names.push(f.name.replace(/\.xlsx$/i,''))}
+    if(!rows.length)throw new Error('No waybills found in this file.');
+    const fams={};for(const r of rows){const x=fams[r.f]||(fams[r.f]={n:0,hex:r.hex});x.n++}
+    pending={rows,names,fams};renderPreview()}catch(err){P.innerHTML=`<p class="err">${esc(err.message||'Could not read the file.')}</p>`}});
+function renderPreview(){const P=$('preview');if(!pending){P.innerHTML='';return}const{rows,names,fams}=pending;
+  const ks=Object.keys(fams).sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b));
+  const known=f=>S&&S.areas.find(a=>a.f===f);
+  P.innerHTML=`<p><b>${rows.length} parcels</b> in ${names.map(esc).join(', ')}. Check the area name for each colour:</p>
+  <table><thead><tr><th style="width:3.2em">Colour</th><th style="width:4.5em">Parcels</th><th>Area name</th></tr></thead><tbody>${ks.map(k=>`<tr><td><div class="sw" style="background:#${k==='none'?'FFFFFF':esc(fams[k].hex)}"></div></td><td>${fams[k].n}</td><td><input data-k="${esc(k)}" value="${esc((known(k)||{}).name||DEF[k]||k)}" aria-label="Area name"></td></tr>`).join('')}</tbody></table>
+  <div class="row"><label><input type="radio" name="mode" value="replace" checked> Replace the sheet on this phone</label><label><input type="radio" name="mode" value="add" ${S?'':'disabled'}> Add to it (another lorry)</label></div>
+  <button type="button" class="btn dark wide" id="saveBtn">Save sheet</button>`;
+  $('saveBtn').addEventListener('click',()=>{const add=S&&document.querySelector('input[name=mode]:checked').value==='add';
+    const areas=add?S.areas.map(a=>({...a})):[];const idxOf=f=>{let i=areas.findIndex(a=>a.f===f);if(i<0){areas.push({f,name:DEF[f]||f,hex:f==='none'?DEFHEX.none:(DEFHEX[f]||fams[f].hex)});i=areas.length-1}return i};
+    document.querySelectorAll('#preview input[data-k]').forEach(i=>{const k=i.dataset.k;areas[idxOf(k)].name=(i.value.trim()||DEF[k]||k).slice(0,30)});
+    const map=new Map(add?S.rows.map(r=>[r[0],r]):[]);for(const r of rows)map.set(r.w,[r.w,idxOf(r.f),r.n]);
+    save({at:Date.now(),name:(add?S.name+' + ':'')+names.join(', '),areas,rows:[...map.values()]});pending=null;$('preview').innerHTML=`<p class="muted">Saved ${rows.length} parcels on this phone. Now copy the link for your workers below.</p>`})}
+function renderPanel(){
+  $('info').textContent=S?`${S.name}: ${S.rows.length} parcels. Loaded ${new Date(S.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}.`:'No sheet loaded yet.';
+  const B=$('bins');if(!S){B.innerHTML='<p class="muted">Upload a sheet to see the areas.</p>';$('left').innerHTML='';}
+  else{const p=per();B.innerHTML=S.areas.map((a,i)=>p[i].t?`<button type="button" class="bin" data-i="${i}" style="background:#${esc(a.hex)};color:${ink(a.hex)}"><b>${esc(a.name)}</b><span>${p[i].d} of ${p[i].t} sorted</span><span class="bar"><i style="width:${Math.round(p[i].d/p[i].t*100)}%"></i></span></button>`:'').join('');
+    const L=$('left');if(openArea==null||!S.areas[openArea]){L.innerHTML=''}else{const m=S.rows.filter(r=>r[1]===openArea&&!scans[r[0]]);
+      L.innerHTML=`<h3>${esc(S.areas[openArea].name)}: ${m.length} not scanned yet</h3>`+(m.length?`<table><tbody>${m.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[2]||'')}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">All scanned.</p>')}}
+  $('voiceBtn').textContent='Say area: '+(voice?'on':'off')}
+$('bins').addEventListener('click',e=>{const b=e.target.closest('.bin');if(!b)return;const i=+b.dataset.i;openArea=openArea===i?null:i;renderPanel()});
+function shareLink(){const j=JSON.stringify({n:S.name,a:S.areas.map((a,i)=>[a.f,a.name,a.hex,S.rows.filter(r=>r[1]===i).map(r=>r[0])])});
+  return location.origin+location.pathname+'#S='+btoa(unescape(encodeURIComponent(j))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+$('copyBtn').addEventListener('click',async()=>{const M=$('copyMsg');const old=document.querySelector('textarea.copy');if(old)old.remove();
+  if(!S){M.textContent='Upload and save a sheet first.';return}
+  const msg=`Parcel sorting - ${S.rows.length} parcels\n${shareLink()}\n\nOpen in Chrome, tap Start camera, then scan each parcel. The area shows by itself.`;
+  try{await navigator.clipboard.writeText(msg);M.textContent='Copied. Paste it in your workers\' WhatsApp group.'}
+  catch(e){M.textContent='Copy was blocked. Select the text below and copy it.';const x=document.createElement('textarea');x.className='copy';x.readOnly=true;x.value=msg;M.after(x);x.select()}});
+$('voiceBtn').addEventListener('click',()=>{voice=!voice;ls.set('sort-voice',voice);renderPanel();say('Selayang')});
+$('resetBtn').addEventListener('click',()=>{$('resetAsk').hidden=false});$('resetNo').addEventListener('click',()=>{$('resetAsk').hidden=true});
+$('resetYes').addEventListener('click',()=>{scans={};ls.set('sort-scans',scans);$('resetAsk').hidden=true;count();renderPanel()});
+if(!S)$('gateMsg').textContent='Upload the sorted Excel first (Sheet), then start the camera.';
+}
+</script>
+</body>
+</html>
