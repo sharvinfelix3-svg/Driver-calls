@@ -20,7 +20,9 @@ button,input,textarea{font:inherit;color:inherit}
 #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
 .top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 8px 10px;background:linear-gradient(#000c,#0000);z-index:6}
 .top>button{background:none;border:0;min-height:44px;min-width:64px;padding:0 6px;font-size:17px;cursor:pointer;color:#fff}
-.top>button.off{visibility:hidden}
+.top>button#torch{min-width:72px;border:1px solid #ffffff70;border-radius:999px;min-height:40px;font-size:16px;font-weight:600;background:#000a;white-space:nowrap}
+.top>button#torch.lit{background:var(--acc);color:#14161a;border-color:var(--acc)}
+#tip.warn{color:var(--acc);font-weight:700}
 .seg{flex:1;display:flex;justify-content:center}
 .seg div{display:flex;background:#000a;border:1px solid #ffffff70;border-radius:999px;padding:3px}
 .seg button{border:0;background:none;color:#fff;border-radius:999px;min-height:40px;padding:0 16px;font-size:17px;font-weight:600;cursor:pointer}
@@ -80,7 +82,7 @@ textarea.copy{min-height:110px!important;font-size:14px!important}
 <div class="top">
   <button type="button" id="panelBtn">Sheet</button>
   <div class="seg"><div role="tablist" aria-label="Scanner job"><button type="button" role="tab" data-m="sort" id="mSort">Sorting</button><button type="button" role="tab" data-m="stop" id="mStop">Stop</button></div></div>
-  <button type="button" id="torch" class="off">Light on</button>
+  <button type="button" id="torch" aria-label="Light" aria-pressed="false">🔦 Off</button>
 </div>
 <div id="frame"><i></i><i></i><i></i><i></i><div id="sweep"></div></div>
 <div id="tip"></div>
@@ -297,7 +299,7 @@ function gateText(){if(mode==='sort'&&!S)return'Sorting: upload the sorted Excel
 function setMode(m){mode=m==='stop'?'stop':'sort';ls.set('scan-mode',mode);
   $('mSort').setAttribute('aria-selected',mode==='sort');$('mStop').setAttribute('aria-selected',mode==='stop');
   const pl=mode==='sort'?'Sheet':'List';$('panelBtn').textContent=pl;$('gatePanel').textContent=pl;
-  $('tip').textContent=mode==='sort'?'Scan a parcel in the frame to see its area.':'Scan a parcel in the frame to see its stop number.';
+  clearTimeout(noteT);$('tip').classList.remove('warn');$('tip').textContent=tipText();
   last={t:'',at:0};hideRes();count();if(!running)$('gateMsg').textContent=gateText();if(!$('panel').hidden)renderPanel()}
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.m)));
 
@@ -309,27 +311,68 @@ async function decoder(){
   if('BarcodeDetector' in window){try{const sup=await BarcodeDetector.getSupportedFormats();const f=FORMATS.filter(x=>sup.includes(x));if(f.length){const d=new BarcodeDetector({formats:f});return async c=>(await d.detect(c)).map(b=>b.rawValue)}}catch(e){}}
   await loadScript('https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/iife/reader/index.js');
   return async c=>(await ZXingWASM.readBarcodes(cx.getImageData(0,0,c.width,c.height),{tryHarder:true,tryRotate:true,maxNumberOfSymbols:4})).filter(r=>r.isValid).map(r=>r.text)}
+// Camera to open: the one saved on this phone (the back camera with the light), else any back camera.
+const camQ=id=>({audio:false,video:id?{deviceId:{exact:id},width:{ideal:1920},height:{ideal:1080}}:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+async function attach(s){stream=s;track=s.getVideoTracks()[0];const v=$('cam');v.srcObject=s;try{await v.play()}catch(e){}
+  try{const c=track.getCapabilities?track.getCapabilities():{};if(c.focusMode&&c.focusMode.includes('continuous'))await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+  torchOn=false;lightBtn()}
+function release(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;track=null}}
 async function start(){$('gateMsg').textContent='Starting the camera…';unlock();
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
-  catch(e){$('gateMsg').textContent=(e&&e.name==='NotAllowedError')?'Camera access was blocked. Allow the camera for this site in Chrome (tap the icon left of the address), then tap Start camera again.':'Could not open the camera ('+((e&&e.name)||'error')+'). Close other camera apps and try again.';return}
-  track=stream.getVideoTracks()[0];const v=$('cam');v.srcObject=stream;try{await v.play()}catch(e){}
-  try{const c=track.getCapabilities?track.getCapabilities():{};if(c.focusMode&&c.focusMode.includes('continuous'))await track.applyConstraints({advanced:[{focusMode:'continuous'}]});$('torch').classList.toggle('off',!c.torch)}catch(e){}
+  let s=null;const saved=ls.get('scan-cam','');
+  if(saved){try{s=await navigator.mediaDevices.getUserMedia(camQ(saved))}catch(e){s=null}}
+  if(!s){try{s=await navigator.mediaDevices.getUserMedia(camQ(''))}
+    catch(e){$('gateMsg').textContent=(e&&e.name==='NotAllowedError')?'Camera access was blocked. Allow the camera for this site in Chrome (tap the icon left of the address), then tap Start camera again.':'Could not open the camera ('+((e&&e.name)||'error')+'). Close other camera apps and try again.';return}}
+  await attach(s);
   if(!det){try{det=await decoder()}catch(e){$('gateMsg').textContent='Could not load the barcode reader. Check the internet connection and try again.';stop();return}}
   $('gate').hidden=true;running=true;loop()}
-function stop(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;track=null}$('cam').srcObject=null;$('torch').classList.add('off');torchOn=false;$('torch').textContent='Light on'}
+function stop(){running=false;release();$('cam').srcObject=null;torchOn=false;lightBtn()}
+
+// ---- Light (torch) ----
+// Phones with several back cameras often give Chrome one without a flash. If the light will not
+// turn on, try the other back cameras, keep the one that has a light, and remember it on this phone.
+let switching=false,lightBusy=false,noteT=null;
+function lightBtn(){const b=$('torch');b.textContent=torchOn?'🔦 On':'🔦 Off';b.classList.toggle('lit',torchOn);b.setAttribute('aria-pressed',String(torchOn))}
+const tipText=()=>mode==='sort'?'Scan a parcel in the frame to see its area.':'Scan a parcel in the frame to see its stop number.';
+function note(m){if(!$('gate').hidden){$('gateMsg').textContent=m;return}const T=$('tip');T.textContent=m;T.classList.add('warn');clearTimeout(noteT);noteT=setTimeout(()=>{T.classList.remove('warn');T.textContent=tipText()},4500)}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function hasTorch(t){const caps=()=>{try{return t.getCapabilities?t.getCapabilities():{}}catch(e){return{}}};
+  if(caps().torch)return true;await wait(400);if(caps().torch)return true;
+  try{if(window.ImageCapture){const p=await new ImageCapture(t).getPhotoCapabilities();if(p&&p.fillLightMode&&p.fillLightMode.includes('flash'))return true}}catch(e){}
+  return false}
+async function setTorch(on){try{await track.applyConstraints({advanced:[{torch:on}]})}catch(e){if(on)return false}
+  if(!on)return true;let st={};try{st=track.getSettings()}catch(e){}
+  if(st.torch===true)return true;if(st.torch===undefined){try{return !!track.getCapabilities().torch}catch(e){}}return false}
+async function toTorchCam(){let devs=[];try{devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')}catch(e){return false}
+  let cur='';try{cur=track.getSettings().deviceId||''}catch(e){}
+  const list=devs.filter(d=>d.deviceId&&d.deviceId!==cur&&!/front|user|selfie/i.test(d.label));if(!list.length)return false;
+  switching=true;release();
+  for(const d of list){let s=null;
+    try{s=await navigator.mediaDevices.getUserMedia(camQ(d.deviceId));if(await hasTorch(s.getVideoTracks()[0])){await attach(s);ls.set('scan-cam',d.deviceId);switching=false;return true}}catch(e){}
+    if(s)s.getTracks().forEach(x=>x.stop())}
+  // None of them has a light: go back to the camera we had.
+  try{await attach(await navigator.mediaDevices.getUserMedia(camQ(cur)))}catch(e){try{await attach(await navigator.mediaDevices.getUserMedia(camQ('')))}catch(e2){}}
+  switching=false;return false}
+async function light(){if(lightBusy)return;if(!track){note('Tap Start camera first, then tap 🔦 for the light.');return}
+  lightBusy=true;
+  try{if(torchOn){await setTorch(false);torchOn=false;return}
+    if(await hasTorch(track)&&await setTorch(true)){torchOn=true;return}
+    note('Finding the camera with the light…');
+    if(await toTorchCam()&&await setTorch(true)){torchOn=true;note('Light on.');return}
+    note('Chrome cannot turn on the light on this phone. Use more room light.')}
+  finally{lightBusy=false;lightBtn()}}
 // Crop the camera picture to the frame on screen (plus a margin), so only what is in the frame is read.
 function grab(){const v=$('cam'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return false;
   const W=innerWidth,H=innerHeight,s=Math.max(W/vw,H/vh),ox=(vw*s-W)/2,oy=(vh*s-H)/2,f=$('frame').getBoundingClientRect();
   const m=24,x=Math.max(0,(f.left-m+ox)/s),y=Math.max(0,(f.top-m+oy)/s),w=Math.min(vw-x,(f.width+2*m)/s),h=Math.min(vh-y,(f.height+2*m)/s);
   const k=Math.min(1,1400/w);cv.width=Math.round(w*k);cv.height=Math.round(h*k);cx.drawImage(v,x,y,w,h,0,0,cv.width,cv.height);return true}
 async function loop(){if(!running)return;
-  if(!busy&&!document.hidden&&$('panel').hidden&&grab()){busy=true;
+  if(!busy&&!switching&&!document.hidden&&$('panel').hidden&&grab()){busy=true;
     try{const t=await det(cv);if(t.length){const IDX=mode==='sort'?SIDX:LIDX;const hit=t.find(x=>find(IDX,x).r)||t[0];const now=Date.now();
         if(!(hit===last.t&&now-last.at<3000)){last={t:hit,at:now};handle(hit)}else last.at=now}}catch(e){}
     busy=false}
   setTimeout(()=>requestAnimationFrame(loop),90)}
 $('startBtn').addEventListener('click',start);
-$('torch').addEventListener('click',async()=>{if(!track)return;torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false}$('torch').textContent=torchOn?'Light off':'Light on'});
+$('torch').addEventListener('click',light);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){stop();$('gate').hidden=false;$('gateMsg').textContent='Camera paused. Tap to carry on scanning.'}});
 
 // ================= Panel (Sheet for Sorting, List for Stop) =================
