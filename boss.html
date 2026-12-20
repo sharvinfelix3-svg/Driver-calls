@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<link rel="icon" href="scan-192.png">
+<title>Empire Parcel Dashboard</title>
+<style>
+/* The boss dashboard: upload the sorted Excel, arrange routes, watch sorting and loading, subcon pay, team logins. */
+:root{--acc:#FFD400;--ink:#14161a;--mut:#5b626c;--line:#e3e6ea;--bg:#f4f5f6;--ok:#1b7f3b;--bad:#c62828}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{background:var(--ink);color:#fff;padding:10px 16px 0;position:sticky;top:0;z-index:5}
+.hrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;max-width:1240px;margin:0 auto}
+.brand{display:flex;gap:10px;align-items:center;font-weight:800;font-size:18px;flex:1 1 220px}
+.brand img{width:32px;height:32px;border-radius:8px}
+header input[type=date]{background:#fff1;border:1px solid #ffffff50;border-radius:8px;color:#fff;min-height:38px;padding:0 8px;color-scheme:dark}
+header a,header .lnk{color:#fff;opacity:.85;font-size:14px;text-decoration:none;background:none;border:0;cursor:pointer;padding:6px 4px}
+.cur{font-size:13px;opacity:.85}
+nav{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:8px auto 0;scrollbar-width:none}
+nav button{border:0;background:none;color:#fff;opacity:.75;padding:10px 14px;font-weight:700;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav button[aria-selected=true]{opacity:1;border-bottom-color:var(--acc)}
+main{max-width:1240px;margin:0 auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.card.wide{grid-column:1/-1}
+.card h2{font-size:18px;margin:0 0 10px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.card h3{font-size:16px;margin:16px 0 6px}
+.muted{color:var(--mut);font-size:14px}.err{color:var(--bad);font-weight:600}.okt{color:var(--ok);font-weight:600}
+.btn{min-height:40px;border-radius:10px;border:1px solid #cfd4da;background:#fff;padding:0 14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:#9aa2ab}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}.btn.acc{background:var(--acc);border-color:var(--acc)}
+.btn.bad{color:var(--bad)}.btn.sm{min-height:32px;padding:0 10px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px;flex:1 1 180px}
+input[type=text],input[type=password],input[type=number],input:not([type]),select,textarea{min-height:40px;border:1px solid #cfd4da;border-radius:8px;padding:0 10px;background:#fff;font-weight:400}
+textarea{padding:8px 10px;width:100%;min-height:200px;font-size:14px;line-height:1.5}
+.vh{position:absolute;width:1px;height:1px;opacity:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.d{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0003;vertical-align:-1px;margin-right:6px}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:#eef0f2}
+.tag.ok{background:#e3f3e8;color:var(--ok)}.tag.bad{background:#fbe6e6;color:var(--bad)}.tag.warn{background:#fff4c2;color:#6b5600}
+.prog{display:grid;grid-template-columns:minmax(90px,1.2fr) 3fr auto;gap:8px 10px;align-items:center;margin:6px 0}
+.prog button{all:unset;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.bar{height:12px;border-radius:6px;background:#eef0f2;overflow:hidden;display:flex}.bar i{display:block;height:100%}
+.big{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 10px}.stats div{min-width:90px}
+.stop-ed td{vertical-align:middle}
+.stop-ed input[type=number]{width:62px;min-height:34px;padding:0 6px}
+.rc{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#fff}
+.rc h3{margin:0 0 4px;font-size:17px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.parts textarea{min-height:140px}
+.areas label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;margin:0 6px 6px 0;cursor:pointer;background:#fff}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;max-width:90vw;box-shadow:0 6px 30px #0004}
+#toast.bad{background:var(--bad)}
+#toast[hidden],[hidden]{display:none!important}
+.pre{max-width:460px;margin:40px auto;padding:0 16px}
+.pre .brand{color:var(--ink);margin-bottom:16px}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:10px 0}
+.pick button{min-height:56px;border-radius:12px;border:2px solid var(--line);background:#fff;font-weight:700;cursor:pointer;font-size:16px}
+.pick button[aria-pressed=true]{border-color:var(--ink)}
+textarea.copybox{min-height:110px}
+@media (max-width:600px){main{padding:10px}.card{padding:12px}.prog{grid-template-columns:1fr auto}.prog .bar{grid-column:1/-1;order:3}}
+</style>
+</head>
+<body>
+<div id="pre" class="pre" hidden></div>
+
+<div id="app" hidden>
+<header>
+  <div class="hrow">
+    <div class="brand"><img src="scan-192.png" alt="">Empire Parcel Dashboard</div>
+    <label class="cur">Day <input type="date" id="dayPick" aria-label="Day"></label>
+    <span class="cur" id="curInfo"></span>
+    <a href="scan.html">Open scanner</a>
+    <span class="cur" id="meInfo"></span><button class="lnk" id="logout" type="button">Log out</button>
+  </div>
+  <nav role="tablist">
+    <button type="button" role="tab" data-t="today">Today</button>
+    <button type="button" role="tab" data-t="routes">Routes</button>
+    <button type="button" role="tab" data-t="pay">Subcon pay</button>
+    <button type="button" role="tab" data-t="team">Team</button>
+    <button type="button" role="tab" data-t="settings">Settings</button>
+  </nav>
+</header>
+<main>
+  <!-- TODAY -->
+  <section id="t-today" class="tab">
+    <div class="grid">
+      <div class="card">
+        <h2>Sorted sheet</h2>
+        <p id="shInfo" class="muted"></p>
+        <label class="btn dark">Upload sorted Excel<input type="file" id="shFile" class="vh" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple></label>
+        <p class="muted">Colour the rows by area first: no colour Batu Caves, yellow Selayang, red Gombak, blue Taman Wahyu. Pick two files at once for two lorries.</p>
+        <div id="shPrev"></div>
+        <div id="dayNote"></div>
+      </div>
+      <div class="card"><h2>Sorting <span class="muted" id="sortSum"></span></h2><div id="sortProg"></div><div id="sortLeft"></div></div>
+      <div class="card"><h2>Loading &amp; delivery <span class="muted" id="loadSum"></span></h2><div id="loadProg"></div><div id="loadLeft"></div></div>
+      <div class="card"><h2>Team today</h2><div id="teamToday"></div></div>
+      <div class="card wide"><h2>Latest scans</h2><div id="recent"></div></div>
+    </div>
+  </section>
+
+  <!-- ROUTES -->
+  <section id="t-routes" class="tab" hidden>
+    <div class="grid">
+      <div class="card">
+        <h2>New route</h2>
+        <div id="nrBody"></div>
+      </div>
+      <div class="card wide" id="editor" hidden></div>
+    </div>
+    <div id="routeCards"></div>
+  </section>
+
+  <!-- PAY -->
+  <section id="t-pay" class="tab" hidden>
+    <div class="grid">
+      <div class="card wide"><h2>Subcon pay <span class="muted" id="payDay"></span></h2><div id="payBody"></div></div>
+      <div class="card">
+        <h2>Subcon rates</h2>
+        <div class="row"><label class="f">0–5 kg (RM)<input type="number" step="0.01" id="rB1"></label><label class="f">5.1–15 kg (RM)<input type="number" step="0.01" id="rB2"></label></div>
+        <div class="row"><label class="f">15.1–30 kg (RM)<input type="number" step="0.01" id="rB3"></label><label class="f">Each kg above 30 (RM)<input type="number" step="0.01" id="rKg"></label></div>
+        <label class="row"><input type="checkbox" id="rUp"> Count part of a kg above 30 as a full kg</label>
+        <div class="row"><button type="button" class="btn dark" id="rSave">Save rates</button><span class="muted" id="rMsg"></span></div>
+        <p class="muted">Pay uses the Settlement Weight from the sheet. Parcels the driver marks <b>Failed</b> are not paid.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TEAM -->
+  <section id="t-team" class="tab" hidden>
+    <div class="grid">
+      <div class="card wide"><h2>People</h2><div id="teamList"></div></div>
+      <div class="card">
+        <h2>Add a person</h2>
+        <div class="row"><label class="f">Name<input id="uName" maxlength="30" autocomplete="off"></label><label class="f">Job<select id="uRole"><option value="worker">Worker (sorting / loading)</option><option value="driver">Driver</option><option value="admin">Boss (dashboard)</option></select></label></div>
+        <div class="row"><label class="f">4-digit PIN<input id="uPin" inputmode="numeric" maxlength="4" autocomplete="off"></label></div>
+        <div class="row"><button type="button" class="btn dark" id="uAdd">Add</button><span class="muted" id="uMsg"></span></div>
+      </div>
+      <div class="card">
+        <h2>Team link</h2>
+        <p>Send this link to your team's WhatsApp group. Each person opens it once in Chrome, taps their name and types their PIN.</p>
+        <div class="row"><button type="button" class="btn acc" id="linkCopy">Copy team link</button></div>
+        <p class="muted" id="linkMsg"></p>
+        <p class="muted">The link holds your database code, so only share it with your team. If it leaks, change the secret code (Settings).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="t-settings" class="tab" hidden>
+    <div class="grid">
+      <div class="card wide">
+        <h2>Route order lists</h2>
+        <p class="muted">The arranger goes down the list: one place per line, in the order you drive. Put other spellings on the same line with <b>/</b> (e.g. <i>Sungai Tua / Sg Tua</i>). Inside each place it keeps the same street together, going up the house numbers. Stops with no place from the list go last and get a ⚠.</p>
+        <div id="ordBody" class="grid"></div>
+      </div>
+      <div class="card">
+        <h2>Database</h2>
+        <p class="muted" id="dbInfo"></p>
+        <button type="button" class="btn bad" id="dbChange">Change database</button>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+<div id="toast" hidden></div>
+
+<script src="eps-core.js"></script>
+<script>
+{
+const{$,esc,ls}=EPS;
+let me=EPS.me(),USERS={},CFG={},CUR=null,D=null,SHEET=null,ROUTES={},LIVE={},watchL=null,watchU=null,sheetAt=null,routesAt=null;
+let tab=ls.get('boss-tab','today'),pending=null,edit=null,openSortArea=null,openLoad=null;
+const P=()=>(SHEET&&SHEET.p)||{};
+const uname=id=>(USERS[id]&&USERS[id].n)||'?';
+let toastT=null;function toast(m,bad){const T=$('toast');T.textContent=m;T.className=bad?'bad':'';T.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>T.hidden=true,bad?6000:3000)}
+async function safe(fn,okMsg){try{const r=await fn();if(okMsg)toast(okMsg);return r}catch(e){toast((e&&e.message)||'Something went wrong. Check the internet.',true);throw e}}
+
+// ================= First time, login =================
+function pre(html){$('app').hidden=true;$('pre').hidden=false;$('pre').innerHTML=`<div class="brand"><img src="scan-192.png" alt="">Empire Parcel Dashboard</div><div class="card">${html}</div>`}
+function showSetup(msg){
+  pre(`<h2>Connect your database</h2>
+  <p>Use the same Firebase database as your Route Planner. Both are in the Route Planner's <b>Live setup</b> box.</p>
+  <label class="f">Database address<input id="sU" placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app" autocomplete="off"></label>
+  <div class="row"></div>
+  <label class="f">Secret code<input id="sS" type="password" autocomplete="off"></label>
+  <div class="row"><button type="button" class="btn dark" id="sGo">Connect</button></div><p id="sMsg" class="${msg?'err':'muted'}">${esc(msg||'')}</p>`);
+  const c=EPS.cfg();if(c){$('sU').value=c.u}
+  $('sGo').onclick=async()=>{const u=$('sU').value.trim(),s=$('sS').value.trim();
+    if(!/^https:\/\/[^\s/]+\.(firebaseio\.com|firebasedatabase\.app)\/?$/i.test(u)){$('sMsg').className='err';$('sMsg').textContent='The address should look like https://….firebasedatabase.app (or …firebaseio.com).';return}
+    if(!s){$('sMsg').className='err';$('sMsg').textContent='Type the secret code.';return}
+    EPS.setCfg({u,s});$('sMsg').className='muted';$('sMsg').textContent='Connecting…';
+    try{await EPS.get('users');boot()}catch(e){$('sMsg').className='err';$('sMsg').textContent='Could not connect: '+e.message}}}
+function showCreateBoss(){
+  pre(`<h2>Make your boss login</h2><p>You're connected. Now set your own name and a 4-digit PIN. Only boss logins can open this dashboard.</p>
+  <label class="f">Your name<input id="bN" maxlength="30" autocomplete="off"></label><div class="row"></div>
+  <div class="row"><label class="f">4-digit PIN<input id="bP" type="password" inputmode="numeric" maxlength="4"></label><label class="f">PIN again<input id="bP2" type="password" inputmode="numeric" maxlength="4"></label></div>
+  <div class="row"><button type="button" class="btn dark" id="bGo">Create and log in</button></div><p id="bMsg" class="err"></p>`);
+  $('bGo').onclick=async()=>{const n=$('bN').value.trim(),p=$('bP').value.trim();
+    if(!n){$('bMsg').textContent='Type your name.';return}if(!/^\d{4}$/.test(p)){$('bMsg').textContent='The PIN must be 4 digits.';return}if(p!==$('bP2').value.trim()){$('bMsg').textContent='The two PINs are different.';return}
+    const id=EPS.rid('u');try{await EPS.put('users/'+id,{n,r:'admin',h:await EPS.hash(id,p),on:true,at:Date.now()});USERS=(await EPS.get('users'))||{};await EPS.login(USERS,id,p);me=EPS.me();start()}catch(e){$('bMsg').textContent='Could not save: '+e.message}}}
+function showLogin(msg){const admins=Object.entries(USERS).filter(([id,u])=>u&&u.r==='admin'&&u.on!==false).sort((a,b)=>a[1].n.localeCompare(b[1].n));let pick=admins.length===1?admins[0][0]:null;
+  pre(`<h2>Boss login</h2><p class="muted">${esc(msg||'Only boss logins can open the dashboard.')}</p><div class="pick" id="lPick">${admins.map(([id,u])=>`<button type="button" data-id="${esc(id)}" aria-pressed="${pick===id}">${esc(u.n)}</button>`).join('')}</div>
+  <label class="f">PIN<input id="lP" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><div class="row"><button type="button" class="btn dark" id="lGo">Log in</button></div><p id="lMsg" class="err"></p>`);
+  $('lPick').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick=b.dataset.id;[...$('lPick').children].forEach(x=>x.setAttribute('aria-pressed',x===b))};
+  const go=async()=>{if(!pick){$('lMsg').textContent='Tap your name first.';return}const r=await EPS.login(USERS,pick,$('lP').value.trim());
+    if(r==='ok'){me=EPS.me();start()}else{$('lMsg').textContent=r==='wait'?`Too many tries. Wait ${EPS.lockedFor()} seconds.`:'Wrong PIN.';$('lP').value=''}};
+  $('lGo').onclick=go;$('lP').onkeydown=e=>{if(e.key==='Enter')go()}}
+async function boot(){EPS.readLink();
+  if(!EPS.cfg())return showSetup();
+  try{USERS=(await EPS.get('users'))||{}}catch(e){return showSetup('Could not connect: '+e.message)}
+  if(!Object.keys(USERS).length)return showCreateBoss();
+  const u=me&&USERS[me.id];if(!u||u.on===false||u.r!=='admin'){if(me&&u&&u.r!=='admin'){EPS.logout();me=null;return showLogin('You are logged in as '+u.n+' ('+(EPS.ROLES[u.r]||u.r)+'). Log in with a boss PIN.')}EPS.logout();me=null;return showLogin()}
+  start()}
+$('logout').onclick=()=>{EPS.logout();me=null;if(watchL)watchL.close();if(watchU)watchU.close();showLogin('Logged out.')};
+
+// ================= Main =================
+async function start(){$('pre').hidden=true;$('app').hidden=false;$('meInfo').textContent=me.n;
+  try{CFG=(await EPS.get('cfg'))||{}}catch(e){CFG={}}
+  try{CUR=await EPS.get('current')}catch(e){CUR=null}
+  if(watchU)watchU.close();watchU=EPS.watch('users',d=>{USERS=d||{};if(tab==='team')renderTeam();renderLive()});
+  setTab(tab);await loadDay(ls.get('boss-day-follow',true)?(CUR||EPS.today()):(ls.get('boss-day',CUR||EPS.today())))}
+$('dayPick').addEventListener('change',e=>{if(!e.target.value)return;ls.set('boss-day-follow',e.target.value===CUR);ls.set('boss-day',e.target.value);loadDay(e.target.value)});
+async function loadDay(d){D=d;$('dayPick').value=D;edit=null;pending=null;openLoad=null;openSortArea=null;
+  if(watchL){watchL.close();watchL=null}SHEET=null;ROUTES={};LIVE={};sheetAt=routesAt=null;
+  try{SHEET=await EPS.get(`days/${D}/sheet`)}catch(e){}try{ROUTES=(await EPS.get(`days/${D}/routes`))||{}}catch(e){}
+  renderAll();
+  watchL=EPS.watch(`days/${D}/live`,async x=>{LIVE=x||{};let ch=false;
+    if(LIVE.sheetAt!==sheetAt){if(sheetAt!==null){try{SHEET=await EPS.get(`days/${D}/sheet`)}catch(e){}ch=true}sheetAt=LIVE.sheetAt}
+    if(LIVE.routesAt!==routesAt){if(routesAt!==null){try{ROUTES=(await EPS.get(`days/${D}/routes`))||{}}catch(e){}ch=true}routesAt=LIVE.routesAt}
+    if(ch)renderAll();else renderLive()})}
+function renderHeader(){$('curInfo').innerHTML=CUR?`Workers' phones: <b>${esc(EPS.dayLabel(CUR))}</b>`:'Workers\' phones: no day set'}
+function setTab(t){tab=t;ls.set('boss-tab',t);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  document.querySelectorAll('.tab').forEach(s=>s.hidden=s.id!=='t-'+t);renderTab()}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)setTab(b.dataset.t)});
+function renderAll(){renderHeader();renderTab()}
+function renderTab(){if(tab==='today')renderToday();else if(tab==='routes')renderRoutes();else if(tab==='pay')renderPay();else if(tab==='team')renderTeam();else renderSettings()}
+// Live updates only touch the lists and numbers, never a form you are typing in.
+function renderLive(){renderHeader();if(tab==='today')renderTodayLive();else if(tab==='routes')renderRouteCards();else if(tab==='pay')renderPayBody()}
+
+// ================= Helpers over the day's data =================
+const routeList=()=>Object.entries(ROUTES||{}).map(([id,r])=>({id,...r,stops:r.stops||[]})).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+const routeWs=r=>r.stops.flatMap(s=>s.w||[]);
+function routedMap(){const m=new Map();for(const r of routeList())r.stops.forEach((s,i)=>(s.w||[]).forEach(w=>m.set(w,{r,s:i+1})));return m}
+function unrouted(){const m=routedMap();return Object.entries(P()).filter(([w])=>!m.has(w)).map(([w,v])=>({w,ai:+v[0]||0,n:v[1]||'',ph:v[2]||'',a:v[3]||'',pc:v[4]||'',sw:+v[5]||0,tw:+v[6]||0}))}
+const areaOf=w=>{const v=P()[w];return v&&SHEET.areas?SHEET.areas[+v[0]]:null};
+const sw=w=>{const v=P()[w];return v?(+v[5]||+v[6]||0):0};
+const dot=hex=>`<span class="d" style="background:#${esc(hex||'CCCCCC')}"></span>`;
+function bar(parts,total){return`<div class="bar">${parts.map(([n,c])=>`<i style="width:${total?n/total*100:0}%;background:${c}"></i>`).join('')}</div>`}
+
+// ================= TODAY =================
+function renderToday(){
+  $('shInfo').innerHTML=SHEET?`<b>${esc(SHEET.name)}</b> · ${Object.keys(P()).length} parcels · uploaded ${esc(EPS.time(SHEET.at))} for <b>${esc(EPS.dayLabel(D))}</b>`:`No sheet for <b>${esc(EPS.dayLabel(D))}</b> yet.`;
+  renderPreview();renderDayNote();renderTodayLive()}
+function renderDayNote(){$('dayNote').innerHTML=CUR!==D?`<p class="muted">Workers' phones are on <b>${esc(EPS.dayLabel(CUR)||'no day')}</b>.</p><button type="button" class="btn" id="curBtn">Switch workers to ${esc(EPS.dayLabel(D))}</button>`:`<p class="muted">Workers' phones are on this day.</p>`;
+  const b=$('curBtn');if(b)b.onclick=async()=>{await safe(()=>EPS.put('current',D),'Workers now follow '+EPS.dayLabel(D));CUR=D;ls.set('boss-day-follow',true);renderHeader();renderDayNote()}}
+$('shFile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;$('shPrev').innerHTML='<p class="muted">Reading the sheet…</p>';
+  try{const rows=[],names=[];for(const f of files){rows.push(...await EPS.readManifest(f));names.push(f.name.replace(/\.xlsx$/i,''))}
+    if(!rows.length)throw new Error('No waybills found in this file.');const fams={};for(const r of rows){const x=fams[r.f]||(fams[r.f]={n:0,hex:r.hex});x.n++}
+    pending={rows,names,fams};renderPreview()}catch(err){pending=null;$('shPrev').innerHTML=`<p class="err">${esc(err.message||'Could not read the file.')}</p>`}});
+function renderPreview(){const B=$('shPrev');if(!pending){B.innerHTML='';return}const{rows,names,fams}=pending;
+  const ks=Object.keys(fams).sort((a,b)=>EPS.AREA_ORDER.indexOf(a)-EPS.AREA_ORDER.indexOf(b));const known=f=>SHEET&&SHEET.areas&&SHEET.areas.find(a=>a.f===f);
+  B.innerHTML=`<h3>${rows.length} parcels in ${names.map(esc).join(', ')}</h3><p class="muted">Check the area name for each colour.</p>
+  <table><thead><tr><th>Colour</th><th class="n">Parcels</th><th>Area name</th></tr></thead><tbody>${ks.map(k=>`<tr><td>${dot(k==='none'?'FFFFFF':fams[k].hex)}</td><td class="n">${fams[k].n}</td><td><input data-k="${esc(k)}" value="${esc((known(k)||{}).name||EPS.AREA_DEF[k]||k)}" style="width:100%"></td></tr>`).join('')}</tbody></table>
+  <div class="row">${SHEET?`<label><input type="radio" name="shMode" value="replace" checked> Replace the sheet for ${esc(EPS.dayLabel(D))}</label><label><input type="radio" name="shMode" value="add"> Add to it (another lorry)</label>`:''}</div>
+  <div class="row"><button type="button" class="btn dark" id="shSave">Save sheet for ${esc(EPS.dayLabel(D))}</button><button type="button" class="btn" id="shCancel">Cancel</button></div>`;
+  $('shCancel').onclick=()=>{pending=null;renderPreview()};
+  $('shSave').onclick=async()=>{const add=SHEET&&document.querySelector('input[name=shMode]:checked')&&document.querySelector('input[name=shMode]:checked').value==='add';
+    const areas=add?(SHEET.areas||[]).map(a=>({...a})):[];const idxOf=f=>{let i=areas.findIndex(a=>a.f===f);if(i<0){areas.push({f,name:EPS.AREA_DEF[f]||f,hex:f==='none'?EPS.AREA_HEX.none:(EPS.AREA_HEX[f]||fams[f].hex||'CCCCCC')});i=areas.length-1}return i};
+    document.querySelectorAll('#shPrev input[data-k]').forEach(i=>{const k=i.dataset.k;areas[idxOf(k)].name=(i.value.trim()||EPS.AREA_DEF[k]||k).slice(0,30)});
+    const p=add?{...P()}:{};for(const r of rows)p[r.w]=[idxOf(r.f),r.n,r.ph,r.a,r.pc,r.sw,r.tw];
+    const sheet={name:((add?SHEET.name+' + ':'')+names.join(', ')).slice(0,80),at:Date.now(),by:me.id,areas,p};
+    $('shSave').disabled=true;
+    try{await safe(()=>EPS.put(`days/${D}/sheet`,sheet));await safe(()=>EPS.patch(`days/${D}/live`,{sheetAt:sheet.at}));await safe(()=>EPS.put('current',D));
+      SHEET=sheet;sheetAt=sheet.at;CUR=D;pending=null;toast(`Saved ${rows.length} parcels. Workers' phones now show ${EPS.dayLabel(D)}.`);renderAll()}catch(e){$('shSave').disabled=false}}}
+function renderTodayLive(){
+  const S=LIVE.sort||{},Ld=LIVE.load||{},DL=LIVE.dl||{};
+  // sorting per area
+  if(!SHEET){$('sortProg').innerHTML='<p class="muted">Upload the sorted sheet to see sorting.</p>';$('sortLeft').innerHTML='';$('sortSum').textContent=''}
+  else{const A=SHEET.areas||[],c=A.map(()=>({t:0,d:0}));for(const[w,v]of Object.entries(P())){const x=c[+v[0]];if(!x)continue;x.t++;if(S[w])x.d++}
+    const tt=c.reduce((a,x)=>a+x.t,0),dd=c.reduce((a,x)=>a+x.d,0);$('sortSum').textContent=`${dd} of ${tt}`;
+    $('sortProg').innerHTML=A.map((a,i)=>c[i].t?`<div class="prog"><button type="button" data-a="${i}">${dot(a.hex)}${esc(a.name)}</button>${bar([[c[i].d,'#'+(a.hex==='F4F5F6'?'9aa2ab':a.hex)]],c[i].t)}<span class="n">${c[i].d}/${c[i].t}</span></div>`:'').join('')+'<p class="muted">Tap an area to see what is not sorted yet.</p>';
+    const F=$('sortLeft');if(openSortArea==null||!A[openSortArea]){F.innerHTML=''}else{const m=Object.entries(P()).filter(([w,v])=>+v[0]===openSortArea&&!S[w]);
+      F.innerHTML=`<h3>${esc(A[openSortArea].name)}: ${m.length} not sorted</h3>`+(m.length?`<table><tbody>${m.map(([w,v])=>`<tr><td>${esc(w)}</td><td>${esc(v[1])}</td></tr>`).join('')}</tbody></table>`:'<p class="okt">All sorted.</p>')}}
+  // loading + delivery per route
+  const RL=routeList();
+  if(!RL.length){$('loadProg').innerHTML='<p class="muted">No routes yet. Arrange them in the Routes tab.</p>';$('loadLeft').innerHTML='';$('loadSum').textContent=''}
+  else{let T=0,Dn=0;$('loadProg').innerHTML=RL.map(r=>{const ws=routeWs(r),t=ws.length,l=ws.filter(w=>Ld[w]).length,ok=ws.filter(w=>DL[w]&&DL[w].s==='ok').length,f=ws.filter(w=>DL[w]&&DL[w].s==='fail').length;T+=t;Dn+=l;
+      return`<div class="prog"><button type="button" data-r="${esc(r.id)}">${esc(r.name)}${r.drvName&&(r.name||'').includes(r.drvName)?'':`<br><span class="muted">${esc(r.drvName||'No driver')}</span>`}</button>${bar([[l,'#FFD400']],t)}<span class="n">${l}/${t} loaded</span></div>
+      <div class="prog" style="margin-top:-2px"><span></span>${bar([[ok,'#1b7f3b'],[f,'#c62828']],t)}<span class="n">${ok} ✓ ${f?`· ${f} ✗`:''}</span></div>`}).join('')+'<p class="muted">Yellow: loaded. Green: delivered. Red: failed. Tap a route to see what is not loaded.</p>';
+    $('loadSum').textContent=`${Dn} of ${T} loaded`;
+    const F=$('loadLeft'),r=RL.find(x=>x.id===openLoad);if(!r){F.innerHTML=''}else{const m=[];r.stops.forEach((s,i)=>(s.w||[]).forEach(w=>{if(!Ld[w])m.push([i+1,w,s.n])}));
+      F.innerHTML=`<h3>${esc(r.name)}: ${m.length} not loaded</h3>`+(m.length?`<table><tbody>${m.map(([s,w,n])=>`<tr><td>Stop ${s}</td><td>${esc(w)}</td><td>${esc(n)}</td></tr>`).join('')}</tbody></table>`:'<p class="okt">All loaded.</p>')}}
+  // team
+  const T={};const add=(u,k,t)=>{const x=T[u]||(T[u]={sort:0,load:0,ok:0,fail:0,last:0});x[k]++;if(t>x.last)x.last=t};
+  for(const v of Object.values(S))add(v.u,'sort',v.t);for(const v of Object.values(Ld))add(v.u,'load',v.t);for(const v of Object.values(DL))if(v&&v.s)add(v.u,v.s==='ok'?'ok':'fail',v.t);
+  const ids=Object.keys(T).sort((a,b)=>T[b].last-T[a].last);
+  $('teamToday').innerHTML=ids.length?`<table><thead><tr><th>Name</th><th class="n">Sorted</th><th class="n">Loaded</th><th class="n">Delivered</th><th class="n">Last</th></tr></thead><tbody>${ids.map(id=>{const x=T[id];return`<tr><td style="white-space:nowrap">${esc(uname(id))}</td><td class="n">${x.sort}</td><td class="n">${x.load}</td><td class="n">${x.ok}${x.fail?` <span class="tag bad">${x.fail} ✗</span>`:''}</td><td class="n">${esc(EPS.time(x.last))}</td></tr>`}).join('')}</tbody></table>`:'<p class="muted">No scans yet today.</p>';
+  // recent
+  const rm=routedMap(),ev=[];for(const[w,v]of Object.entries(S))ev.push({w,t:v.t,u:v.u,k:'sort'});for(const[w,v]of Object.entries(Ld))ev.push({w,t:v.t,u:v.u,k:'load'});for(const[w,v]of Object.entries(DL))if(v&&v.s)ev.push({w,t:v.t,u:v.u,k:v.s,r:v.r});
+  ev.sort((a,b)=>b.t-a.t);
+  $('recent').innerHTML=ev.length?`<table><thead><tr><th>Time</th><th>Who</th><th>Waybill</th><th>What</th></tr></thead><tbody>${ev.slice(0,30).map(e=>{const a=areaOf(e.w),x=rm.get(e.w);
+    const what=e.k==='sort'?`Sorted → ${a?dot(a.hex)+esc(a.name):'?'}`:e.k==='load'?`Loaded → ${x?esc(x.r.name)+' · Stop '+x.s:'?'}`:e.k==='ok'?'<span class="tag ok">✓ Delivered</span>':`<span class="tag bad">✗ Failed</span> ${esc(e.r||'')}`;
+    return`<tr><td class="n">${esc(EPS.time(e.t))}</td><td>${esc(uname(e.u))}</td><td>${esc(e.w)}</td><td>${what}</td></tr>`}).join('')}</tbody></table>`:'<p class="muted">Nothing scanned yet.</p>'}
+$('sortProg').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.dataset.a;openSortArea=openSortArea===i?null:i;renderTodayLive()});
+$('loadProg').addEventListener('click',e=>{const b=e.target.closest('button[data-r]');if(!b)return;openLoad=openLoad===b.dataset.r?null:b.dataset.r;renderTodayLive()});
+
+// ================= ROUTES =================
+const drivers=()=>Object.entries(USERS).filter(([id,u])=>u&&u.on!==false&&u.r==='driver').sort((a,b)=>a[1].n.localeCompare(b[1].n));
+const drvOptions=sel=>`<option value="">No driver yet</option>`+drivers().map(([id,u])=>`<option value="${esc(id)}" ${sel===id?'selected':''}>${esc(u.n)}</option>`).join('');
+const tplOptions=sel=>Object.entries(EPS.TPL).map(([k,t])=>`<option value="${k}" ${sel===k?'selected':''}>${esc(t.name)}</option>`).join('');
+function renderRoutes(){renderNewRoute();renderEditor();renderRouteCards()}
+function renderNewRoute(){const B=$('nrBody');
+  if(!SHEET){B.innerHTML=`<p class="muted">Upload the sorted sheet for ${esc(EPS.dayLabel(D))} first (Today tab).</p>`;return}
+  const U=unrouted(),A=SHEET.areas||[],cnt=A.map(()=>0);U.forEach(p=>{if(cnt[p.ai]!=null)cnt[p.ai]++});
+  if(!U.length){B.innerHTML='<p class="okt">Every parcel is on a route.</p>';return}
+  B.innerHTML=`<p class="muted">${U.length} parcels not on a route yet. Tick the areas for this lorry.</p>
+  <div class="areas" id="nrAreas">${A.map((a,i)=>cnt[i]?`<label><input type="checkbox" value="${i}">${dot(a.hex)}${esc(a.name)} <span class="muted">${cnt[i]}</span></label>`:'').join('')}</div>
+  <div class="row"><label class="f">Driver<select id="nrDrv">${drvOptions('')}</select></label><label class="f">Order list<select id="nrTpl">${tplOptions('gen')}</select></label></div>
+  <div class="row"><label class="f">Route name<input id="nrName" maxlength="40"></label></div>
+  <div class="row"><button type="button" class="btn dark" id="nrGo">Arrange route</button></div><p class="err" id="nrMsg"></p>
+  ${drivers().length?'':'<p class="muted">Add your drivers in the Team tab so you can give them routes.</p>'}`;
+  const sync=()=>{const ai=[...document.querySelectorAll('#nrAreas input:checked')].map(x=>+x.value),fams=ai.map(i=>A[i].f);$('nrTpl').value=EPS.pickTpl(fams);
+    const dn=$('nrDrv').value?USERS[$('nrDrv').value].n:'';$('nrName').value=ai.map(i=>A[i].name).join(' + ')+(dn?' – '+dn:'')};
+  $('nrAreas').onchange=sync;$('nrDrv').onchange=sync;
+  $('nrGo').onclick=()=>{const ai=[...document.querySelectorAll('#nrAreas input:checked')].map(x=>+x.value);if(!ai.length){$('nrMsg').textContent='Tick at least one area.';return}
+    const parcels=U.filter(p=>ai.includes(p.ai)),tpl=$('nrTpl').value,drv=$('nrDrv').value;
+    edit={id:null,name:$('nrName').value.trim()||ai.map(i=>A[i].name).join(' + '),drv,tpl,stops:EPS.arrange(EPS.groupStops(parcels),EPS.orderLines(CFG,tpl))};
+    renderEditor();$('editor').scrollIntoView({behavior:'smooth',block:'start'})}}
+function renderEditor(){const E=$('editor');if(!edit){E.hidden=true;E.innerHTML='';return}E.hidden=false;
+  const lines=EPS.orderLines(CFG,edit.tpl),st=edit.stops,np=st.reduce((a,s)=>a+(s.w||[]).length,0),kg=st.reduce((a,s)=>a+(s.w||[]).reduce((b,w)=>b+sw(w),0),0);
+  const warnN=lines.length?st.filter(s=>EPS.lineOf(s.a,lines)<0).length:0;
+  E.innerHTML=`<h2>${edit.id?'Edit route':'Arranged route'} <span class="muted">${st.length} stops · ${np} parcels · ${EPS.kg(kg)}</span></h2>
+  <div class="row"><label class="f">Route name<input id="edName" value="${esc(edit.name)}" maxlength="40"></label><label class="f">Driver<select id="edDrv">${drvOptions(edit.drv)}</select></label><label class="f">Order list<select id="edTpl">${tplOptions(edit.tpl)}</select></label></div>
+  ${warnN?`<p><span class="tag warn">⚠ ${warnN} stop${warnN>1?'s':''}</span> <span class="muted">have no place from the order list, so they are at the end. Move them with the number box, or add the place in Settings.</span></p>`:''}
+  <div style="overflow-x:auto"><table class="stop-ed"><thead><tr><th>Stop</th><th>Receiver</th><th>Address</th><th>Parcels</th><th class="n">kg</th><th></th></tr></thead><tbody>
+  ${st.map((s,i)=>{const warn=lines.length&&EPS.lineOf(s.a,lines)<0;const a=areaOf((s.w||[])[0]);return`<tr data-i="${i}"><td><input type="number" min="1" max="${st.length}" value="${i+1}" aria-label="Stop number"></td>
+    <td>${warn?'<span class="tag warn">⚠</span> ':''}${esc(s.n||'')}${s.ph?`<br><span class="muted">${esc(s.ph)}</span>`:''}</td><td>${a?dot(a.hex):''}${esc(s.a||'')}</td>
+    <td>${(s.w||[]).map(esc).join('<br>')}</td><td class="n">${EPS.kg((s.w||[]).reduce((b,w)=>b+sw(w),0))}</td>
+    <td style="white-space:nowrap"><button type="button" class="btn sm" data-m="up" aria-label="Move up">↑</button> <button type="button" class="btn sm" data-m="down" aria-label="Move down">↓</button> <button type="button" class="btn sm bad" data-m="del" aria-label="Take off this route">✕</button></td></tr>`}).join('')}
+  </tbody></table></div>
+  <div class="row"><input id="edAdd" placeholder="Add a waybill not on a route" style="flex:1 1 220px"><button type="button" class="btn" id="edAddBtn">Add</button><button type="button" class="btn" id="edRe">Re-arrange by order list</button></div>
+  <div class="row"><button type="button" class="btn dark" id="edSave">${edit.id?'Save changes':'Save route'}${edit.drv?' and send to driver':''}</button><button type="button" class="btn" id="edCancel">Cancel</button><span class="err" id="edMsg"></span></div>`;
+  const keep=()=>{edit.name=$('edName').value.trim();edit.drv=$('edDrv').value;edit.tpl=$('edTpl').value};
+  $('edDrv').onchange=()=>{keep();renderEditor()};$('edTpl').onchange=()=>{keep();renderEditor()};
+  E.querySelector('tbody').onclick=e=>{const b=e.target.closest('button[data-m]');if(!b)return;keep();const i=+b.closest('tr').dataset.i,m=b.dataset.m;
+    if(m==='up'&&i>0)[st[i-1],st[i]]=[st[i],st[i-1]];else if(m==='down'&&i<st.length-1)[st[i+1],st[i]]=[st[i],st[i+1]];else if(m==='del')st.splice(i,1);renderEditor()};
+  E.querySelector('tbody').onchange=e=>{const inp=e.target.closest('input[type=number]');if(!inp)return;keep();const i=+inp.closest('tr').dataset.i;let to=Math.max(1,Math.min(st.length,parseInt(inp.value)||i+1))-1;const[s]=st.splice(i,1);st.splice(to,0,s);renderEditor()};
+  $('edRe').onclick=()=>{keep();edit.stops=EPS.arrange(edit.stops,EPS.orderLines(CFG,edit.tpl));renderEditor()};
+  $('edAddBtn').onclick=()=>{keep();const w=EPS.cleanW($('edAdd').value);if(!w)return;const v=P()[w];
+    if(!v){$('edMsg').textContent=w+' is not in the sheet.';return}const inEd=st.some(s=>(s.w||[]).includes(w)),other=routedMap().get(w);
+    if(inEd||(other&&other.r.id!==edit.id)){$('edMsg').textContent=w+' is already on '+(inEd?'this route':other.r.name)+'.';return}
+    const k=String(v[3]||'').toLowerCase().replace(/[^a-z0-9]/g,''),same=st.find(s=>String(s.a||'').toLowerCase().replace(/[^a-z0-9]/g,'')===k&&k);
+    if(same)same.w.push(w);else st.push({n:v[1],ph:v[2],a:v[3],w:[w]});renderEditor()};
+  $('edCancel').onclick=()=>{edit=null;renderEditor()};
+  $('edSave').onclick=async()=>{keep();if(!edit.stops.length){$('edMsg').textContent='This route has no stops.';return}
+    const id=edit.id||EPS.rid('r'),route={name:edit.name||'Route',drv:edit.drv||'',drvName:edit.drv&&USERS[edit.drv]?USERS[edit.drv].n:'',tpl:edit.tpl,at:Date.now(),by:me.id,stops:edit.stops.map(s=>({n:s.n||'',ph:s.ph||'',a:s.a||'',w:s.w}))};
+    $('edSave').disabled=true;
+    try{await safe(()=>EPS.put(`days/${D}/routes/${id}`,route));await safe(()=>EPS.patch(`days/${D}/live`,{routesAt:route.at}));ROUTES[id]=route;routesAt=route.at;edit=null;
+      toast(route.drvName?`Saved. ${route.drvName} sees it in the app now.`:'Route saved.');renderRoutes()}catch(e){$('edSave').disabled=false}}}
+function renderRouteCards(){const C=$('routeCards'),RL=routeList(),Ld=LIVE.load||{},DL=LIVE.dl||{};
+  C.innerHTML=RL.length?`<h2 style="font-size:20px;margin:22px 0 4px">Routes for ${esc(EPS.dayLabel(D))}</h2>`+RL.map(r=>{const ws=routeWs(r),l=ws.filter(w=>Ld[w]).length,ok=ws.filter(w=>DL[w]&&DL[w].s==='ok').length,f=ws.filter(w=>DL[w]&&DL[w].s==='fail').length,kg=ws.reduce((a,w)=>a+sw(w),0);
+    return`<div class="rc" data-id="${esc(r.id)}"><h3><span>${esc(r.name)}</span><span class="muted">${esc(r.drvName||'No driver yet')}</span></h3>
+    <div class="muted">${r.stops.length} stops · ${ws.length} parcels · ${EPS.kg(kg)} · <b>${l}/${ws.length}</b> loaded · <b>${ok}</b> delivered${f?` · <span class="err">${f} failed</span>`:''}</div>
+    <div class="row"><button type="button" class="btn sm" data-a="edit">Edit order</button><button type="button" class="btn sm" data-a="wa">Driver list (WhatsApp)</button><button type="button" class="btn sm" data-a="ld">Loading list</button><button type="button" class="btn sm bad" data-a="del">Delete</button></div><div class="parts"></div></div>`}).join(''):''}
+$('routeCards').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const card=b.closest('.rc'),id=card.dataset.id,r=ROUTES[id];if(!r)return;const out=card.querySelector('.parts'),a=b.dataset.a;
+  const route={...r,stops:r.stops||[]};
+  if(a==='edit'){edit={id,name:r.name,drv:r.drv||'',tpl:r.tpl||'gen',stops:JSON.parse(JSON.stringify(route.stops))};renderEditor();$('editor').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(a==='wa'){const parts=EPS.driverParts(route,P());out.innerHTML=parts.map((t,i)=>`<div class="row"><b>Part ${i+1} of ${parts.length}</b><button type="button" class="btn sm" data-c="${i}">Copy</button><span class="muted" data-m="${i}"></span></div><textarea readonly>${esc(t)}</textarea>`).join('');
+    out.onclick=ev=>{const c=ev.target.closest('button[data-c]');if(!c)return;EPS.copy(parts[+c.dataset.c],out.querySelector(`[data-m="${c.dataset.c}"]`),'Copied. Paste it in WhatsApp.')};return}
+  if(a==='ld'){const t=EPS.loadingText(route,P());out.innerHTML=`<div class="row"><b>Loading list</b><button type="button" class="btn sm" id="ldc">Copy</button><span class="muted" id="ldm"></span></div><textarea readonly>${esc(t)}</textarea>`;
+    $('ldc').onclick=()=>EPS.copy(t,$('ldm'),'Copied.');return}
+  if(a==='del'){if(!confirm(`Delete the route "${r.name}"? Its parcels go back to "not on a route". Scans stay.`))return;
+    await safe(()=>EPS.remove(`days/${D}/routes/${id}`));const t=Date.now();await safe(()=>EPS.patch(`days/${D}/live`,{routesAt:t}));delete ROUTES[id];routesAt=t;toast('Route deleted.');renderRoutes()}});
+
+// ================= PAY =================
+function renderPay(){const R=EPS.rates(CFG);$('rB1').value=R.b1;$('rB2').value=R.b2;$('rB3').value=R.b3;$('rKg').value=R.kg;$('rUp').checked=!!R.up;renderPayBody()}
+function payData(){const R=EPS.rates(CFG),DL=LIVE.dl||{},by={};
+  for(const r of routeList()){const key=r.drv||('route:'+r.id),x=by[key]||(by[key]={name:r.drvName||r.name+' (no driver)',routes:[],b:[0,0,0,0],bp:[0,0,0,0],n:0,fail:0,tot:0,kg:0});x.routes.push(r.name);
+    for(const w of routeWs(r)){if(DL[w]&&DL[w].s==='fail'){x.fail++;continue}const k=sw(w),bi=EPS.band(k),p=EPS.pay(k,R);x.n++;x.b[bi]++;x.bp[bi]+=p;x.tot+=p;x.kg+=k}}
+  return{R,rows:Object.values(by).sort((a,b)=>a.name.localeCompare(b.name))}}
+const BANDS=['0–5 kg','5.1–15 kg','15.1–30 kg','Above 30 kg'];
+function payText(x,R){return`*Subcon pay – ${x.name} – ${EPS.dayLabel(D)}*\n${x.routes.join(', ')}\n\n`+x.b.map((n,i)=>n?`${BANDS[i]}: ${n} parcel${n>1?'s':''}${i<3?` × RM${(+[R.b1,R.b2,R.b3][i]).toFixed(2)}`:''} = ${EPS.money(x.bp[i])}`:'').filter(Boolean).join('\n')+(x.fail?`\nFailed (not paid): ${x.fail}`:'')+`\n\n*Total: ${EPS.money(x.tot)}* (${x.n} parcels)`}
+function renderPayBody(){$('payDay').textContent=EPS.dayLabel(D);const{R,rows}=payData();
+  if(!rows.length){$('payBody').innerHTML='<p class="muted">No routes for this day yet.</p>';return}
+  const sum=rows.reduce((a,x)=>a+x.tot,0),np=rows.reduce((a,x)=>a+x.n,0);
+  $('payBody').innerHTML=`<div class="stats"><div><div class="muted">Total subcon pay</div><div class="big">${EPS.money(sum)}</div></div><div><div class="muted">Paid parcels</div><div class="big">${np}</div></div></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Driver</th>${BANDS.map(b=>`<th class="n">${b}</th>`).join('')}<th class="n">Failed</th><th class="n">Parcels</th><th class="n">Pay</th><th></th></tr></thead><tbody>
+  ${rows.map((x,i)=>`<tr><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.routes.join(', '))}</span></td>${x.b.map((n,j)=>`<td class="n">${n}<br><span class="muted">${EPS.money(x.bp[j])}</span></td>`).join('')}<td class="n">${x.fail||''}</td><td class="n">${x.n}</td><td class="n"><b>${EPS.money(x.tot)}</b></td><td><button type="button" class="btn sm" data-i="${i}">Copy</button></td></tr>`).join('')}
+  </tbody></table></div><p class="muted" id="payMsg"></p>`;
+  $('payBody').querySelector('tbody').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)EPS.copy(payText(rows[+b.dataset.i],R),$('payMsg'),'Copied. Paste it in WhatsApp.')}}
+$('rSave').onclick=async()=>{const v=id=>Math.max(0,parseFloat($(id).value)||0);const rates={b1:v('rB1'),b2:v('rB2'),b3:v('rB3'),kg:v('rKg'),up:$('rUp').checked};
+  await safe(()=>EPS.put('cfg/rates',rates),'Rates saved.');CFG.rates=rates;renderPayBody()};
+
+// ================= TEAM =================
+function renderTeam(){const list=Object.entries(USERS).filter(([id,u])=>u&&u.n).sort((a,b)=>((a[1].on===false)-(b[1].on===false))||['admin','worker','driver'].indexOf(a[1].r)-['admin','worker','driver'].indexOf(b[1].r)||a[1].n.localeCompare(b[1].n));
+  $('teamList').innerHTML=list.length?`<table><thead><tr><th>Name</th><th>Job</th><th>Status</th><th></th></tr></thead><tbody>${list.map(([id,u])=>`<tr data-id="${esc(id)}"><td><b>${esc(u.n)}</b>${id===me.id?' <span class="muted">(you)</span>':''}</td><td>${esc(EPS.ROLES[u.r]||u.r)}</td><td>${u.on===false?'<span class="tag bad">Off</span>':'<span class="tag ok">Active</span>'}</td>
+    <td style="white-space:nowrap"><button type="button" class="btn sm" data-a="pin">New PIN</button> ${id===me.id?'':`<button type="button" class="btn sm" data-a="onoff">${u.on===false?'Turn on':'Turn off'}</button> <button type="button" class="btn sm bad" data-a="rm">Remove</button>`}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Nobody yet.</p>'}
+$('teamList').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const id=b.closest('tr').dataset.id,u=USERS[id];if(!u)return;
+  if(b.dataset.a==='pin'){const p=(prompt(`New 4-digit PIN for ${u.n}:`)||'').trim();if(!p)return;if(!/^\d{4}$/.test(p)){toast('The PIN must be 4 digits.',true);return}
+    await safe(async()=>EPS.patch('users/'+id,{h:await EPS.hash(id,p)}),`New PIN saved for ${u.n}.`)}
+  else if(b.dataset.a==='onoff'){await safe(()=>EPS.patch('users/'+id,{on:u.on===false}),u.on===false?`${u.n} can log in again.`:`${u.n} can't log in now.`)}
+  else if(b.dataset.a==='rm'){if(!confirm(`Remove ${u.n}? Their past scans stay.`))return;await safe(()=>EPS.remove('users/'+id),`${u.n} removed.`)}
+  try{USERS=(await EPS.get('users'))||{}}catch(x){}renderTeam()});
+$('uAdd').onclick=async()=>{const n=$('uName').value.trim(),r=$('uRole').value,p=$('uPin').value.trim(),M=$('uMsg');M.className='err';
+  if(!n){M.textContent='Type a name.';return}if(!/^\d{4}$/.test(p)){M.textContent='The PIN must be 4 digits.';return}
+  if(Object.values(USERS).some(u=>u&&u.n&&u.n.toLowerCase()===n.toLowerCase())){M.textContent='Someone already has that name.';return}
+  const id=EPS.rid('u');try{await safe(async()=>EPS.put('users/'+id,{n,r,h:await EPS.hash(id,p),on:true,at:Date.now()}));USERS[id]={n,r,on:true};M.className='okt';M.textContent=`Added ${n}. Tell them their PIN: ${p}`;$('uName').value='';$('uPin').value='';renderTeam()}catch(e){}};
+$('linkCopy').onclick=()=>EPS.copy('Empire Parcel Scanner – open in Chrome, tap your name, type your PIN:\n'+EPS.teamLink(),$('linkMsg'),'Copied. Paste it in your team\'s WhatsApp group.');
+
+// ================= SETTINGS =================
+function renderSettings(){$('ordBody').innerHTML=Object.entries(EPS.TPL).filter(([k])=>k!=='gen').map(([k,t])=>`<div><h3>${esc(t.name)}</h3><textarea data-k="${k}" spellcheck="false">${esc(EPS.orderLines(CFG,k).join('\n'))}</textarea>
+  <div class="row"><button type="button" class="btn sm dark" data-s="${k}">Save</button><button type="button" class="btn sm" data-r="${k}">Back to my default</button><span class="muted" data-m="${k}"></span></div></div>`).join('');
+  const c=EPS.cfg();$('dbInfo').textContent=c?c.u:''}
+$('ordBody').addEventListener('click',async e=>{const s=e.target.closest('button[data-s]'),r=e.target.closest('button[data-r]');if(!s&&!r)return;const k=(s||r).dataset.s||(s||r).dataset.r;
+  if(s){const v=$('ordBody').querySelector(`textarea[data-k="${k}"]`).value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n');await safe(()=>EPS.put('cfg/orders/'+k,v),'Order list saved.');CFG.orders=CFG.orders||{};CFG.orders[k]=v}
+  else{await safe(()=>EPS.remove('cfg/orders/'+k),'Back to the default list.');if(CFG.orders)delete CFG.orders[k];renderSettings()}});
+$('dbChange').onclick=()=>{if(!confirm('Disconnect this dashboard from the database? You can connect again with the address and secret code.'))return;EPS.setCfg(null);EPS.logout();me=null;showSetup()};
+
+boot();
+}
+</script>
+</body>
+</html>
